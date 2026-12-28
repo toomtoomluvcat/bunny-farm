@@ -74,6 +74,7 @@ function paintTalk() {
   preview($('face'), h.id, pack.hat);
   $('skills').innerHTML = skills(h).map(([l, n]) => `<li><span>${l}</span><i role="img" aria-label="${n} of 5">${[1, 2, 3, 4, 5].map(k => `<u class="${k <= n ? 'on' : ''}"></u>`).join('')}</i></li>`).join('');
   const things = [...Array(pack.seed.n).fill('seed:' + pack.seed.kind), ...pack.load.map(l => (l.type || 'veg') + ':' + l.kind)];
+  $('carry-count').textContent = `${things.length} of ${h.carry}`;      // one slot for each thing, also when they are the same
   $('carry').innerHTML = Array.from({length: Math.max(h.carry, things.length)}, () => `<span class="slot small">${slotHtml}</span>`).join('');
   [...$('carry').children].forEach((b, i) => things[i] && icon(b.firstChild.getContext('2d'), things[i]));
   paintMoods();
