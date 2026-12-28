@@ -1,42 +1,5 @@
-// Mood, jobs and the dialogue box. Everything the rabbits say is written in js/lines.js.
-const MOOD_MINUTES = 20;           // from full to empty while the game is open
-const MOODS = [                    // from the best down: lowest mood, how many times longer everything takes
-  {name: 'Happy', from: 60, slow: 1, colour: '#6fb57c', light: '#b7dc9c'},
-  {name: 'Sad', from: 35, slow: 1.6, colour: '#e8c95a', light: '#fff0a8'},
-  {name: 'Very sad', from: 10, slow: 3.5, colour: '#ef8f4c', light: '#ffc490'},
-  {name: 'Asleep from hunger', from: -1, slow: Infinity, colour: '#dd5b6d', light: '#f7a3ab'},
-];
-const moodOf = id => MOODS.find(m => farm.helpers[id].mood > m.from);
-const asleep = id => moodOf(id).slow === Infinity;
-const ROLES = {plant: 'Sow seeds', water: 'Water', pull: 'Harvest', fish: 'Go fishing'};      // fishing only for rabbits with a fish time
-const JOB_OF = {plant: 'sowing seeds', water: 'watering', pull: 'harvesting', fish: 'fishing'};
-
-const pick = a => a[Math.floor(Math.random() * a.length)];
-const helper = id => crew.find(h => h.id === id);
+// Talking: a hello, a choice, a goodbye.
 let talkTo = null, page = null;      // page = {text, shown, options: [[label, action]], at}
-
-function setRole(id, role) {
-  const pack = farm.helpers[id], h = helper(id);
-  if (pack.role === role) return `I am already ${JOB_OF[role]}!`;
-  pack.role = role;
-  if (h) h.job = null;             // drops what it was doing; anything it carries goes to the box first
-  changed();
-  return h.best === role ? `${ROLES[role]}? That is what I do best. On my way!` : `Okay, I will switch to ${JOB_OF[role]}.`;
-}
-function mealMood(h, item) {         // how much a rabbit likes it
-  const {type, kind} = split(item);
-  return Math.round((type === 'food' ? FOODS[kind].mood : RAW_MOOD) * (type === 'food' && h.fav === kind ? 1.5 : 1));
-}
-function eat(h, item) {
-  const pack = farm.helpers[h.id];
-  pack.mood = Math.min(100, pack.mood + mealMood(h, item));
-  burst(h.x, h.y - 20, ['#ee9aa8', '#fbc3c6', '#fffdf0'], 8, 25);
-}
-function skills(h) {               // [label, 0 to 5]
-  const speed = ms => Math.max(1, Math.min(5, Math.round(8 - ms / 1000)));
-  return [['Walking', h.walk > 20 ? 4 : 2], ['Sowing', speed(h.plant)], ['Watering', speed(h.water)], ['Harvesting', speed(h.pull)], ['Fishing', h.fish ? (h.fish < 15000 ? 5 : 2) : 0], ['Fish luck', h.fish ? (h.luck > CATCH ? 5 : 2) : 0], ['Carrying', h.carry > 5 ? 5 : 3]];
-}
-
 // ---- the conversation: a hello, a choice of job, a goodbye --------------------
 const lastHello = {};
 function hello(id) {
@@ -50,7 +13,7 @@ function goodbye(text) {         // closes by itself, or at once with any key or
 }
 function show(text, options) {
   $('card').hidden = isGuest(talkTo) || !skillsOn; $('show-skills').hidden = isGuest(talkTo) || !options.length; $('deal').hidden = !isGuest(talkTo);
-  page = {text, options, shown: 0, at: 0, wait: 0};
+  text = words(text); page = {text, options, shown: 0, at: 0, wait: 0};
   $('options').innerHTML = options.map(([label]) => `<button type="button"><span>${label}</span></button>`).join('');
   [...$('options').children].forEach((b, i) => {
     b.onclick = () => { if (page.shown < page.text.length) finishLine(); else { page.at = i; confirmOption(); } };
@@ -89,10 +52,9 @@ function talkKey(e) {                // returns true when the key was for the di
   else if (step) { const to = page.at + step; page.at = (to + n) % n; paintPage(); }
   return true;
 }
-
 function openTalk(id) {
-  if (id) { openStore(false); skillsOn = false; held.length = 0; if (!isGuest(id)) farm.chosen = id; }
-  talkTo = id; $('talk').hidden = !id;
+  if (id) { openStore(false); skillsOn = false; letGo(); if (!isGuest(id)) farm.chosen = id; }
+  talkTo = id; $('talk').hidden = !id; paintBusy();
   if (id) { changed(); document.activeElement?.blur(); if (isGuest(id)) guestPage(); else hello(id); }
 }
 function talkPanel() {
@@ -116,8 +78,24 @@ function paintTalk() {
   [...$('carry').children].forEach((b, i) => things[i] && icon(b.firstChild.getContext('2d'), things[i]));
   paintMoods();
 }
-function paintMoods() {            // bars in the side panel and the dialogue box
-  const set = (el, id) => { const m = moodOf(id); el.style.setProperty('--w', Math.max(4, farm.helpers[id].mood) + '%'); el.style.setProperty('--m', m.colour); el.style.setProperty('--l', m.light); el.title = m.name; };
-  for (const b of $('helper').children) set(b.querySelector('.mood'), b.dataset.v);
-  if (talkTo && !isGuest(talkTo)) set($('talk-mood'), talkTo);
+function guestPage(text) {
+  const v = guestNow(), {quest} = v.data, who = VISITORS[v.who], pay = payFor(quest);
+  const opening = {calm: `I am ${who.label} from ${who.town}. ${quest.story}`, bored: 'Yawn... I have been waiting for a while.', angry: 'Finally! I was about to go home!'}[feels(v.data).name];
+  show(text || `${opening} Could I have ${quest.ask.map(a => many(a.id, a.n)).join(' and ')}? I will give you ${giftName(quest.gift)}.`, [
+    ['Trade', () => {
+      const missing = quest.ask.filter(a => stock(a.id) < a.n);      // counted now: rabbits may have just delivered
+      if (missing.length) return guestPage(`You still need ${missing.map(a => many(a.id, a.n - stock(a.id))).join(' and ')}. Please hurry a little!`);
+      for (const a of quest.ask) take(farm.box, a.id, a.n - take(farm.bag, a.id, a.n));
+      closeDeal(v);
+    }],
+    ...(quest.gift.type === 'money' ? [] : [[`Pay ${pay} coins instead`, () => {
+      if (farm.money < pay) return guestPage(`That is ${pay} coins, and you have ${farm.money}. Please hurry a little!`);
+      farm.money -= pay; closeDeal(v);
+    }]]),
+    ['Not yet', () => openTalk(null)],
+    ['No, thank you', () => { const cross = feels(v.data).name === 'angry'; leave(v); goodbye(cross ? 'Hmph! I waited all this time for nothing!' : 'Oh well. Maybe next time. Goodbye!'); changed(); }],
+  ]);
+  const slot = (id, label) => `<span class="deal-item"><canvas width="16" height="16" data-i="${id}"></canvas>${label}</span>`;
+  $('deal').innerHTML = `<h2>Wants</h2>${quest.ask.map(a => slot(a.id, `${Math.min(stock(a.id), a.n)} / ${a.n}`)).join('')}<h2>Gives</h2>${slot(giftIcon(quest.gift), quest.gift.n ? 'x' + quest.gift.n : {bag: `+${BAG_ADDS} slots`, recipe: 'recipe', egg: 'new rabbit', hat: 'hat'}[quest.gift.type])}`;
+  for (const c of $('deal').querySelectorAll('canvas')) icon(c.getContext('2d'), c.dataset.i);
 }

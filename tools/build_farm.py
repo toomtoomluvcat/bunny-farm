@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Vegetables, soil and hats.
-assets/crops.png  one row per crop in the order of CROPS; columns: seeds, sprout, young, big, ready, picked, seed bag
+assets/crops.png  one row per crop in the order of CROPS in js/data/crops.js; columns: seeds, sprout, young, big, ready, picked, seed bag
 assets/soil.png   dry, wet (20x18 each, tiles without a gap)
-assets/food.png   the dishes, in the order of FOODS in js/storage.js
-assets/fish.png   the fish, in the order of FISH in js/pond.js
+assets/food.png   the dishes, in the order of FOODS in js/data/items.js
+assets/fish.png   the fish, in the order of FISH in js/data/fish.js
 assets/pond.png   the pond
-assets/goods.png  in the order of GOODS in js/storage.js
+assets/goods.png  in the order of GOODS in js/data/items.js
 assets/trees.png  four stages across, three kinds down, 64x72 each
 assets/fire.png   burning x4, low x4, out; 24x28 each
 assets/animals.png  see beast()
@@ -16,7 +16,7 @@ import json
 import math
 from PIL import Image
 import build_rabbit as R
-from build_rabbit import OUT, N, grid, outlined, POSES, S_POSES
+from build_rabbit import DOCS, OUT, N, grid, outlined, POSES, S_POSES
 
 PAL = {**R.PAL, "a": "#f4a56a", "A": "#d97f55", "h": "#ffcf9a", "q": "#ffffff", "Q": "#dcd3e6", "k": "#f0a04f", "K": "#cf7440",
        "j": "#ffc97a", "r": "#c99a78", "x": "#a97a62", "v": "#dcb48f", "i": "#8f6f78", "I": "#715566", "V": "#a88689", "z": "#fbeec0", "E": "#e8616f", "F": "#b94560", "H": "#ffb0b0"}
@@ -188,7 +188,7 @@ FISH = [
 
 
 def pond():
-    """76x96, drawn at (266, 48) for the pond by the farm. The middle and radii match POND in js/pond.js."""
+    """76x96, drawn at (266, 48) for the pond by the farm. The middle and radii match POND in js/data/world.js."""
     im = Image.new("RGBA", (76, 96))
     for x in range(76):
         for y in range(96):
@@ -384,6 +384,9 @@ def main():
             beasts.paste(b, (c * 32, r * 48)); beasts.paste(b.transpose(Image.FLIP_LEFT_RIGHT), (c * 32, r * 48 + 24))
     beasts.save(OUT / "animals.png")
     shop().save(OUT / "shop.png")
+    icon = Image.new("RGBA", (32, 32), "#bfd36f")               # the app icon: Mochi in a straw hat colour field
+    icon.alpha_composite(Image.open(OUT / "rabbit_mochi.png").crop((4, 2, 28, 26)), (4, 4))
+    icon.convert("RGB").resize((512, 512), 0).save(OUT / "icon.png")
     pond().save(OUT / "pond.png")
 
     data = {}
@@ -415,7 +418,7 @@ def main():
                     if c != ".": b.putpixel((i * N + x, r * N + y + R.DIP[col]), tuple(bytes.fromhex(({**fixed, **t})[c][1:])) + (255,))
     b.alpha_composite(soil, (0, N * 5 + 4)); 
     b.alpha_composite(crops, (60, N * 5 + 2))
-    b.convert("RGB").resize((b.width * k, b.height * k), 0).save(OUT / "farm_preview.png")
+    b.convert("RGB").resize((b.width * k, b.height * k), 0).save(DOCS / "farm_preview.png")
 
 
 if __name__ == "__main__":

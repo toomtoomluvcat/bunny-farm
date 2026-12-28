@@ -1,4 +1,4 @@
-// What a happy rabbit does when there is no work. Each has a favourite and sometimes tries another.
+// What rabbits do when there is no work.
 const PLAYS = {
   run: {label: 'running laps', secs: 17},
   nap: {label: 'napping in the grass', secs: 16},
@@ -9,7 +9,6 @@ const PLAYS = {
 const LAP = [[48, 50], [266, 50], [266, 148], [48, 148]];      // around the soil
 const DANCE = ['down', 'right', 'down', 'left', 'down', 'up'];
 const butterfly = p => ({x: 34 + Math.sin(p.t * .9) * 15, y: p.y - 6 + Math.sin(p.t * .55) * 14 + Math.sin(p.t * 5) * 2});
-
 function startPlay(h, name) {
   name ||= Math.random() < .6 ? h.hobby : pick(Object.keys(PLAYS));
   h.play = {name, t: 0, y: h.home.y, lift: 0, turn: 0, ready: false, next: 0};

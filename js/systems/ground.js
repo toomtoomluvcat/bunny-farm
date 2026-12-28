@@ -1,7 +1,5 @@
-// Things lying on the grass: Q drops them, standing on them for a second picks them up, hungry rabbits eat them.
+// Things on the grass: dropping, picking up, and rabbits eating them.
 const PICK_UP = 1, REACH = 12;       // seconds, pixels
-const HUNGRY = 85, SMELL = 45;       // a rabbit goes for food below this mood; a sleeping one only smells food this close
-
 function dropItem(id, n, dist = 17) {
   const [dx, dy] = VEC[farm.dir];
   let x = clampX(farm.x + dx * dist, 10), y = clampY(farm.y + dy * dist);
@@ -33,7 +31,6 @@ function groundUpdate(dt) {
     burst(s.x, s.y - 6, ['#fffdf0', '#f2dc84'], 6, 25); changed();
   }
 }
-
 // ---- rabbits eating ---------------------------------------------------------
 function findMeal(h) {
   const mood = farm.helpers[h.id].mood, far = asleep(h.id) ? SMELL : Infinity;

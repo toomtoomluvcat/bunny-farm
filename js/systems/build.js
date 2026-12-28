@@ -1,6 +1,4 @@
-// Things built from wood that stand on a 16-pixel grid: fences (any piece opens as a gate), food troughs and water troughs.
-const GRID = 16;
-const BUILDS = {fence: {w: 1}, trough: {w: 2, holds: 12}, water: {w: 2, holds: 10}};      // holds = vegetables, or drinks
+// Things built from wood on a 16-pixel grid: fences (any piece opens as a gate), food troughs and water troughs.
 const isBuild = id => split(id).type === 'tool' && !!BUILDS[split(id).kind];
 let tiles = new Map();               // 'c,r' -> what stands there
 function retile() { tiles = new Map(farm.built.flatMap(b => Array.from({length: BUILDS[b.kind].w}, (_, i) => [`${b.c + i},${b.r}`, b]))); }
@@ -9,7 +7,6 @@ const solidAt = (x, y) => { const b = builtAt(x, y); return !!b && !b.open; };
 const middle = b => ({x: (b.c + BUILDS[b.kind].w / 2) * GRID, y: (b.r + .5) * GRID});
 const facedBuild = () => { const p = ahead(12); return builtAt(p.x, p.y); };
 const overlaps = (c, r, w, x, y, dx = 0, dy = 0) => x > c * GRID - dx && x < (c + w) * GRID + dx && y > r * GRID - dy && y < (r + 1) * GRID + dy;
-
 function buildSpot(kind) {           // the squares in front of the owner: {c, r, w, ok}
   const [dx, dy] = VEC[farm.dir], {w} = BUILDS[kind], c = Math.floor(farm.x / GRID) + (dx < 0 ? -w : dx), r = Math.floor(farm.y / GRID) + dy;
   const hits = (x, y, dx, dy) => overlaps(c, r, w, x, y, dx, dy);
@@ -53,9 +50,6 @@ function buildHint(b) {
   if (b.kind === 'water') return b.level < BUILDS.water.holds ? 'Press E to fill it with water' : 'It is full of water';
   return b.items.length >= BUILDS.trough.holds ? 'The trough is full' : split(farm.bag[farm.slot]?.id).type === 'veg' ? 'Press E to put one in, Shift+E for all' : 'Hold a vegetable to put it in';
 }
-
-// ---- drawing
-const FEED = {carrot: '#f4a56a', daikon: '#ffffff', pumpkin: '#f0a04f', strawberry: '#e8616f', corn: '#f2dc74', rice: '#fbeec0', wheat: '#ffc97a', tomato: '#e8616f'};
 function drawBuild(b) {
   const x = b.c * GRID, y = b.r * GRID;
   if (b.kind !== 'fence') {
@@ -63,7 +57,7 @@ function drawBuild(b) {
     box(INK, x + 1, y + 2, 30, 12); box('#dcb48f', x + 2, y + 3, 28, 1); box('#7d5342', x + 3, y + 4, 26, 4); box('#c99a78', x + 2, y + 8, 28, 5); box('#a97a62', x + 2, y + 12, 28, 1);
     box(INK, x + 4, y + 14, 3, 2); box(INK, x + 25, y + 14, 3, 2);
     if (b.kind === 'water') { if (b.level > 0) { const d = Math.ceil(b.level / BUILDS.water.holds * 4); box('#8fc3e8', x + 3, y + 8 - d, 26, d); box('#d8f0fb', x + 6, y + 8 - d, 7, 1); box('#d8f0fb', x + 18, y + 8 - d, 4, 1); } }
-    else b.items.forEach((id, i) => { const X = x + 4 + i % 6 * 4, Y = y + 5 - Math.floor(i / 6) * 3; box(FEED[split(id).kind], X, Y, 3, 3); box('rgba(92,79,145,.3)', X, Y + 2, 3, 1); if (i % 2) box('#8fbf92', X + 1, Y - 1, 1, 1); });
+    else b.items.forEach((id, i) => { const X = x + 4 + i % 6 * 4, Y = y + 5 - Math.floor(i / 6) * 3; box(CROPS[split(id).kind].feed, X, Y, 3, 3); box('rgba(92,79,145,.3)', X, Y + 2, 3, 1); if (i % 2) box('#8fbf92', X + 1, Y - 1, 1, 1); });
     const at = middle(b), n = b.kind === 'water' ? b.level : b.items.length;
     if (Math.hypot(at.x - farm.x, at.y - farm.y) < 34) bar(n / BUILDS[b.kind].holds, at.x, y - 7, ...(b.kind === 'water' ? ['#7fb6e6', '#cbe8f8'] : ['#f0a04f', '#ffcf9a']));
     return;

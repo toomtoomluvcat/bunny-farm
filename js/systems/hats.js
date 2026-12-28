@@ -1,10 +1,9 @@
-// Hats are items: 'hat:straw:butter:berry' is a straw hat with its two colours. You put them on a rabbit in the inventory.
+// Hats are items: 'hat:straw:butter:berry' is a straw hat with its two colours.
 const hatId = (hat, [a, b]) => `hat:${hat}:${a}:${b}`;
 const readHat = id => { const [, hat, a, b] = id.split(':'); return {hat, tones: [a, b]}; };
 const randomHat = () => { const tones = Object.keys(TONES), a = pick(tones); return hatId(pick(Object.keys(HATS)), [a, pick(tones.filter(t => t !== a))]); };
 const worn = id => { const h = farm.helpers[id].hat; return h ? hatId(h, colours(id, h)) : null; };
 const owned = () => HELPERS.filter(h => farm.rabbits.includes(h.id)).map(h => h.id);
-
 const hatIcons = {};
 function hatIcon(id) {               // the hat alone, squeezed into 16x16
   if (hatIcons[id]) return hatIcons[id];
@@ -35,14 +34,4 @@ function hatClick(i, across) {
   else if (!on) { wear(id, hand.id); if (!--hand.n) farm.hand = null; }
   else if (hand.n === 1) farm.hand = {id: wear(id, hand.id), n: 1};
   changed();
-}
-function hatPanel() {
-  $('hats-slots').innerHTML = owned().map(() => `<button type="button" class="slot">${slotHtml}</button>`).join('');
-  [...$('hats-slots').children].forEach((b, i) => {
-    b.onclick = e => { hatClick(i, e.shiftKey); if (e.detail) b.blur(); };
-    b.oncontextmenu = e => { e.preventDefault(); hatClick(i, false); };
-  });
-}
-function paintHats() {
-  owned().forEach((id, i) => { const b = $('hats-slots').children[i], on = worn(id); if (!b) return; paintSlot(b, on && {id: on, n: ''}); b.setAttribute('aria-label', `${helper(id)?.label}: ${on ? itemName(on) : 'no hat'}`); });
 }

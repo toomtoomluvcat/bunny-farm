@@ -1,47 +1,9 @@
-// Rabbits from other towns come with a request and trade for it. Everything a farm can still gain comes from here.
-const VISITORS = {
-  hazel: {label: 'Hazel', town: 'Cloverton', hat: 'straw', colours: {straw: ['mint', 'snow']}},
-  snowy: {label: 'Snowy', town: 'Frostbury', hat: 'beanie', colours: {beanie: ['sky', 'snow']}},
-  slate: {label: 'Slate', town: 'Pebble Bay', hat: 'bucket', colours: {bucket: ['butter', 'snow']}},
-  honey: {label: 'Honey', town: 'Beeswick', hat: 'mushroom', colours: {mushroom: ['peach', 'snow']}},
-};
-const START = {seeds: 3, rabbits: ['mochi'], crops: ['carrot'], recipes: ['soup', 'grill'], land: i => i % 10 >= 3 && i % 10 <= 6 && (i / 10 | 0) >= 1 && (i / 10 | 0) <= 2};
-const BAG_MAX = 12, BAG_ADDS = 2, HOE_DIGS = 5, HATCH = 45;             // HATCH in seconds
-const FIRST_GUEST = 15, NEXT_GUEST = [90, 210];                         // seconds between visitors
-const GATE = {x: -650, y: 48}, LINE = i => ({x: 110 - i * 26, y: 48}), LINE_MAX = 4;      // they queue up from the box
-const PATIENCE = [                    // seconds of waiting while the game is open
-  {name: 'calm', until: 240, colour: '#6fb57c', light: '#b7dc9c'},
-  {name: 'bored', until: 480, colour: '#e8c95a', light: '#fff0a8'},
-  {name: 'angry', until: 720, colour: '#dd5b6d', light: '#f7a3ab'},      // then they leave
-];
+// Rabbits from other towns queue up, ask for things and trade.
 const feels = d => PATIENCE.find(p => d.wait < p.until) || PATIENCE[2];
-const WORTH = {carrot: 2, strawberry: 3, daikon: 3, corn: 4, pumpkin: 5, minnow: 3, bluegill: 3, carp: 4, trout: 5, catfish: 6, fish: 4, wood: 2, goldfish: 8, puffer: 9, koi: 12, rice: 3, wheat: 3, tomato: 4, henegg: 4, milk: 9};
-const PRICE = {seeds: 9, hat: 14, money: 13, hoe: 16, recipe: 18, crop: 22, bag: 26, egg: 34};      // how much each reward asks for
-const FIRST = [                                                         // a new farm starts with these
-  {ask: [{id: 'veg:carrot', n: 2}], gift: {type: 'seeds', kind: 'carrot', n: 5}},
-  {ask: [{id: 'good:wood', n: 3}], gift: {type: 'hat', kind: 'hat:straw:butter:berry'}},
-  {ask: [{id: 'veg:carrot', n: 4}], gift: {type: 'crop', kind: 'daikon', n: 3}},
-  {ask: [{id: 'food:soup', n: 2}], gift: {type: 'egg', kind: 'latte'}},
-  {ask: [{id: 'fish:minnow', n: 1}, {id: 'veg:daikon', n: 2}], gift: {type: 'hoe', n: HOE_DIGS}},
-];
-const STORIES = {
-  veg: ['Our market is all out of vegetables.', 'My grandmother misses fresh food.', 'We are having a harvest party.'],
-  fish: ['Our river has gone very quiet.', 'My little brother has never seen a fish.', 'The harbour cook sent me.'],
-  good: ['Our nights are getting cold.', 'We are building a new bridge.'],
-  henegg: ['We want to bake a big cake.', 'Our hens are on holiday.'],
-  milk: ['The little ones are thirsty.', 'We are learning to make cheese.'],
-  food: ['Everyone talks about your cooking.', 'It was a long, hungry walk.', 'We have a birthday tomorrow.'],
-};
 const guests = [];                   // the visitors on screen; farm.guests = [{who, quest, wait}] is the queue that gets saved
 const isGuest = id => String(id).startsWith('guest:');
 const waiting = () => guests.filter(v => !v.leaving);
 const guestNow = () => guests.find(v => v.id === talkTo);
-
-const between = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-const stock = id => count(farm.bag, id) + count(farm.box, id);
-const worth = id => { const {type, kind} = split(id); return type === 'food' ? FOODS[kind].recipe.reduce((n, k) => n + WORTH[k], 0) * 1.3 : WORTH[kind]; };
-const many = (id, n) => { const name = plainName(id).toLowerCase(); return n === 1 ? `1 ${name}` : `${n} ${/fish$|sushi|wood$|milk$|bread$|pancakes$|rice$|wheat$|popcorn|corn$|daikon$|carp$|trout$/.test(name) ? name : name.endsWith('tomato') ? name + 'es' : name.endsWith('y') ? name.slice(0, -1) + 'ies' : name + 's'}`; };
-
 function gifts() {                   // what this farm can still use, and nobody in the queue offers yet
   const offered = (type, kind) => farm.guests.filter(d => d.quest.gift.type === type && (!kind || d.quest.gift.kind === kind)).length;
   const list = [{type: 'seeds', kind: pick(farm.crops), n: between(4, 7)}, {type: 'money', n: between(14, 22)}];
@@ -68,7 +30,6 @@ const giftName = ({type, kind, n}) => ({seeds: () => many('seed:' + kind, 2).rep
   hat: () => `a ${plainName(kind).toLowerCase()} for one of your rabbits`, crop: () => `${n} seeds of something new: ${CROPS[kind].label.toLowerCase()}`, recipe: () => `my recipe for ${FOODS[kind].label.toLowerCase()}`, egg: () => 'a rabbit egg'})[type]();
 const giftIcon = ({type, kind}) => ({seeds: 'seed:' + kind, crop: 'seed:' + kind, money: 'good:coin', hoe: 'tool:hoe', hat: kind, bag: 'good:bag', recipe: 'food:' + kind, egg: 'good:egg'})[type];
 const payFor = quest => Math.round(PRICE[quest.gift.type] * 1.4);
-
 function receive({type, kind, n}) {
   if (type === 'seeds') collect('seed:' + kind, n);
   if (type === 'money') farm.money += n;
@@ -79,35 +40,13 @@ function receive({type, kind, n}) {
   if (type === 'recipe') { farm.recipes.push(kind); recipeList(); }
   if (type === 'egg') farm.eggs.push({id: kind, x: 34 - farm.eggs.length * 14, y: 62, t: 0});
 }
-const THANKS = {hat: 'Press I to put it on a rabbit.', hoe: 'Hold the hoe and press E on the grass beside your soil.', bag: 'Your bar is longer now.', egg: 'Keep it on the grass. It will hatch soon!', recipe: 'Press C to see it.', crop: 'Grow them well!', seeds: 'Grow them well!', money: 'Spend it on the next visitor.'};
+function learn(kind) { if (!farm.crops.includes(kind)) farm.crops.push(kind); }
 function closeDeal(v) {
   const {quest} = v.data;
   farm.trades++; farm.lastGift = quest.gift.type; leave(v); receive(quest.gift);
   goodbye(`Thank you so much! ${THANKS[quest.gift.type]} Goodbye!`); changed();
 }
 function leave(v) { v.leaving = true; farm.guests.splice(farm.guests.indexOf(v.data), 1); }
-function guestPage(text) {
-  const v = guestNow(), {quest} = v.data, who = VISITORS[v.who], pay = payFor(quest);
-  const opening = {calm: `I am ${who.label} from ${who.town}. ${quest.story}`, bored: 'Yawn... I have been waiting for a while.', angry: 'Finally! I was about to go home!'}[feels(v.data).name];
-  show(text || `${opening} Could I have ${quest.ask.map(a => many(a.id, a.n)).join(' and ')}? I will give you ${giftName(quest.gift)}.`, [
-    ['Trade', () => {
-      const missing = quest.ask.filter(a => stock(a.id) < a.n);      // counted now: rabbits may have just delivered
-      if (missing.length) return guestPage(`You still need ${missing.map(a => many(a.id, a.n - stock(a.id))).join(' and ')}. Please hurry a little!`);
-      for (const a of quest.ask) take(farm.box, a.id, a.n - take(farm.bag, a.id, a.n));
-      closeDeal(v);
-    }],
-    ...(quest.gift.type === 'money' ? [] : [[`Pay ${pay} coins instead`, () => {
-      if (farm.money < pay) return guestPage(`That is ${pay} coins, and you have ${farm.money}. Please hurry a little!`);
-      farm.money -= pay; closeDeal(v);
-    }]]),
-    ['Not yet', () => openTalk(null)],
-    ['No, thank you', () => { const cross = feels(v.data).name === 'angry'; leave(v); goodbye(cross ? 'Hmph! I waited all this time for nothing!' : 'Oh well. Maybe next time. Goodbye!'); changed(); }],
-  ]);
-  const slot = (id, label) => `<span class="deal-item"><canvas width="16" height="16" data-i="${id}"></canvas>${label}</span>`;
-  $('deal').innerHTML = `<h2>Wants</h2>${quest.ask.map(a => slot(a.id, `${Math.min(stock(a.id), a.n)} / ${a.n}`)).join('')}<h2>Gives</h2>${slot(giftIcon(quest.gift), quest.gift.n ? 'x' + quest.gift.n : {bag: `+${BAG_ADDS} slots`, recipe: 'recipe', egg: 'new rabbit', hat: 'hat'}[quest.gift.type])}`;
-  for (const c of $('deal').querySelectorAll('canvas')) icon(c.getContext('2d'), c.dataset.i);
-}
-
 function addGuest(data, at) { guests.push({id: 'guest:' + data.who, who: data.who, data, label: VISITORS[data.who].label, x: at.x, y: at.y, dir: 'right', anim: IDLE, t: 0, walk: 48, leaving: false}); }
 function guestUpdate(dt) {
   for (const e of [...farm.eggs]) if ((e.t += dt) > HATCH) {
@@ -140,8 +79,7 @@ function drawGuest(v, now) {
   if (v.leaving || talkTo || nearRabbit() === v) return;
   // what it came for, one thing at a time, over a bar of its patience
   const {ask} = v.data.quest, Y = y - 47 - Math.floor(now / 500) % 2, p = feels(v.data), left = Math.max(1, Math.round(14 * (1 - v.data.wait / PATIENCE[2].until)));
-  box(angry ? '#b94560' : INK, x - 10, Y, 20, 22); box('#fffdf0', x - 9, Y + 1, 18, 20); box(angry ? '#b94560' : INK, x - 1, Y + 22, 3, 1);
-  icon(g, ask[Math.floor(now / 1300) % ask.length].id, x - 8, Y + 1);
+  bubble(ask[Math.floor(now / 1300) % ask.length].id, x, Y, angry ? '#b94560' : INK, 22);
   box('#dcd3df', x - 7, Y + 18, 14, 2); box(p.colour, x - 7, Y + 18, left, 2); box(p.light, x - 7, Y + 18, left, 1);
   if (mood === 'bored') for (let i = 0; i <= Math.floor(now / 500) % 3; i++) { box('#fffdf0', x + 10 + i * 4, y - 17, 3, 3); box(INK, x + 11 + i * 4, y - 16, 2, 2); }      // ...
   if (angry) for (const [a, b, w, h] of [[0, 2, 3, 1], [2, 0, 1, 3], [5, 0, 1, 3], [5, 2, 3, 1], [0, 5, 3, 1], [2, 5, 1, 3], [5, 5, 3, 1], [5, 5, 1, 3]]) box('#dd5b6d', x + 9 + a, y - 24 + b, w, h);      // cross mark
@@ -150,3 +88,4 @@ function drawEgg(e, now) {
   const near = e.t > HATCH - 10, wob = Math.sin(now / (near ? 70 : 260)) > (near ? 0 : .8) ? 1 : 0;
   box('rgba(92,79,145,.2)', e.x - 6, e.y - 1, 12, 2); icon(g, 'good:egg', e.x - 8 + wob, e.y - 15);
 }
+const facedGuest = () => waiting().map(v => [Math.hypot(v.x - farm.x, v.y - farm.y), v]).filter(([d, v]) => d < 26 && (v.x - farm.x) * VEC[farm.dir][0] + (v.y - farm.y) * VEC[farm.dir][1] > 4).sort((a, b) => a[0] - b[0])[0]?.[1];

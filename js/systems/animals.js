@@ -1,10 +1,4 @@
-// Chickens and cows. They wander off unless fenced in, live from the troughs, and follow you while you hold a vegetable.
-const ANIMALS = {                    // walk in pixels a second; make, eats, drinks in seconds of play; bite = what one vegetable fills
-  chicken: {label: 'Chicken', price: 40, walk: 16, make: 120, gives: 'good:henegg', eats: 420, drinks: 420, bite: 40, r: 3, row: 0, tall: 16},
-  cow: {label: 'Cow', price: 120, walk: 11, make: 240, gives: 'good:milk', eats: 300, drinks: 300, bite: 30, r: 5, row: 2, tall: 20},
-};
-const PRODUCE = {henegg: 'chicken', milk: 'cow'};      // who gives what
-const ANIMAL_MAX = 16, LURE = 60, TROUGH_NEAR = 170, SIP = 50;
+// Chickens and cows wander off unless fenced in, live from the troughs, and follow you while you hold a vegetable.
 const owns = kind => farm.animals.some(a => a.kind === kind);
 const starving = a => a.food <= 0 ? 'trough' : a.water <= 0 ? 'water' : null;
 function addAnimal(kind) {
@@ -76,7 +70,6 @@ const facedCow = () => { const p = ahead(10); return farm.animals.filter(a => a.
 function milk(a) {
   act = {name: 'milk', t: 0, animal: a, then: () => { a.ready = false; a.made = 0; collect('good:milk', 1); notes.push({x: a.x, y: a.y - 18, t: 0, id: 'good:milk', n: 1}); }};
 }
-
 // ---- drawing
 function drawAnimal(a, now) {
   const k = ANIMALS[a.kind], x = Math.round(a.x), y = Math.round(a.y), w = a.kind === 'cow' ? 22 : 10;
@@ -88,6 +81,6 @@ function drawNeed(a, now) {          // a bubble over an animal that wants somet
   const id = a.ready ? 'good:milk' : starving(a) && 'tool:' + starving(a);
   if (!id) return;
   const x = Math.round(a.x), y = Math.round(a.y) - ANIMALS[a.kind].tall - 24 - Math.floor(now / 500) % 2, c = a.ready ? INK : '#b94560';
-  box(c, x - 10, y, 20, 19); box('#fffdf0', x - 9, y + 1, 18, 17); box(c, x - 1, y + 19, 3, 1); icon(g, id, x - 8, y + 1);
+  bubble(id, x, y, c);
 }
 const strayed = a => !farm.built.some(b => b.kind !== 'fence' && Math.hypot(middle(b).x - a.x, middle(b).y - a.y) < TROUGH_NEAR);

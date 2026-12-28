@@ -1,4 +1,4 @@
-// Everything the rabbits say. One hello line is picked each time you talk; bye ends the talk after the job is chosen.
+// What the rabbits say.
 const VOICE = {
   mochi: {bye: 'Bye! Zoom!', hello: [
     'Hi hi hi! Is it time to run?', 'Boss! You came! I was just doing laps.', 'I ran around the whole field before breakfast. Twice!',
@@ -14,3 +14,4 @@ const VOICE = {
     'I kept a pretty stone for you. It is somewhere in here.', 'I had soup for lunch. Then I had lunch.', 'I saw a koi in the pond! It winked at me.']},
 };
 const ASLEEP = 'Zzz... so hungry... zzz... (Drop some food next to me.)';
+const HELLO = ['Welcome! Everything here is fresh.', 'Hello! Let me find my glasses... oh, I am wearing them.', 'Good day! Chickens love company, you know.', 'Take your time. I count the coins twice.'];

@@ -10,6 +10,7 @@ import math
 from pathlib import Path
 from PIL import Image, ImageDraw
 OUT = Path(__file__).resolve().parent.parent / "assets"
+DOCS = OUT.parent / "docs"      # pictures for people, not used by the game
 N = 32
 PAL = dict(o="#5c4f91", c="#f6f3cb", s="#dcd3df", p="#eab4b0", b="#f3d3c4", P="#d98a9b", e="#5c4f91",
            t="#8fc4b0", d="#669a92", y="#f2dc74", w="#ffffff",
@@ -302,7 +303,7 @@ def main():
         b.alpha_composite(F["up"][c], (68, 44 - i * 21)); b.alpha_composite(F["down"][c], (68, 88 + i * 21))
     for i, c in enumerate((0, 1, 2)):
         b.alpha_composite(F["right"][c], (94 + i * 21, 66)); b.alpha_composite(F["left"][c], (42 - i * 21, 66))
-    b.convert("RGB").resize((168 * 6,) * 2, 0).save(OUT / "preview.png")
+    b.convert("RGB").resize((168 * 6,) * 2, 0).save(DOCS / "preview.png")
 
     def gif(name, seq):
         out = []
@@ -310,11 +311,11 @@ def main():
             g = meadow(N * 4, N)
             for i, d in enumerate(DIRS): g.alpha_composite(F[d][c], (i * N, 0))
             out.append(g.convert("RGB").resize((N * 32, N * 8), 0))
-        out[0].save(OUT / name, save_all=True, append_images=out[1:], duration=[t for _, t in seq], loop=0)
+        out[0].save(DOCS / name, save_all=True, append_images=out[1:], duration=[t for _, t in seq], loop=0)
     gif("walk.gif", [(0, 120), (1, 150), (2, 120), (3, 150)])
     gif("idle.gif", [(16 + i + (8 if l == 2 and i in (2, 3) else 0), 100) for l in range(4) for i in range(8)])
     big = meadow(N * 32, N * 4); big.alpha_composite(sheet)
-    big.convert("RGB").resize((N * 32 * 4, N * 16), 0).save(OUT / "sheet_preview.png")
+    big.convert("RGB").resize((N * 32 * 4, N * 16), 0).save(DOCS / "sheet_preview.png")
 
 
 if __name__ == "__main__":

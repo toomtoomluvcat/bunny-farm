@@ -1,38 +1,9 @@
-// The pond, its fish, and fishing for the owner and the rabbits.
-const FISH = {       // weight: how common it is
-  minnow: {label: 'Minnow', weight: 26},
-  bluegill: {label: 'Bluegill', weight: 20},
-  carp: {label: 'Carp', weight: 17},
-  trout: {label: 'Trout', weight: 13},
-  catfish: {label: 'Catfish', weight: 10},
-  goldfish: {label: 'Goldfish', weight: 7},
-  puffer: {label: 'Pufferfish', weight: 5},
-  koi: {label: 'Koi', weight: 2},
-};
-const POND = {x: 304, y: 96, rx: 30, ry: 40};             // also in tools/build_farm.py
-const SPOTS = [{x: 271, y: 76}, {x: 270, y: 119}, {x: 266, y: 97}];      // where rabbits stand
-const CATCH = 0.2;                                        // chance that a try lands a fish; a rabbit's own luck replaces it
-const BITE = [4000, 10000], HOOK = 1100, LAND = 550;       // ms: wait for a bite, time to press E, pulling it out
-const FISH_REST = 20;                                     // seconds a rabbit takes off after each delivery
-
-const PONDS = [POND, {x: -360, y: -190}, {x: 640, y: -230}, {x: 730, y: 370}, {x: -330, y: 390}, {x: 180, y: 430}, {x: 160, y: -290}];      // all the same shape
-const pondAt = (x, y, m, p) => Math.hypot((x - p.x) / (POND.rx + m), (y - p.y) / (POND.ry + m));
-const inPond = (x, y, m = 0) => PONDS.some(p => pondAt(x, y, m, p) < 1);
-function pushOut(o, m = 4) {        // slides something to the bank
-  for (const p of PONDS) {
-    const k = pondAt(o.x, o.y, m, p);
-    if (k >= 1) continue;
-    if (k < .01) { o.x = p.x - POND.rx - m; continue; }
-    o.x = p.x + (o.x - p.x) / k; o.y = p.y + (o.y - p.y) / k;
-  }
-  return o;
-}
+// Fishing, for the owner and the rabbits.
 function pickFish() {
   let n = Math.random() * Object.values(FISH).reduce((a, f) => a + f.weight, 0);
   for (const k in FISH) if ((n -= FISH[k].weight) < 0) return k;
   return 'minnow';
 }
-
 // ---- the owner --------------------------------------------------------------
 const facesPond = () => { const [dx, dy] = VEC[farm.dir]; return inPond(farm.x + dx * 14, farm.y - 2 + dy * 12); };
 function castLine() {
@@ -47,7 +18,7 @@ function reel() {
   act.kind = pickFish(); act.t = 0; burst(act.x, act.y, ['#cbe8f8', '#ffffff', '#7fb6e6'], 8, 35);
 }
 function fishUpdate(dt) {
-  if (!act.kind && (held.length || talkTo || !$('store').hidden)) { act = null; return; }      // walking away reels in
+  if (!act.kind && (moving() || talkTo || !$('store').hidden)) { act = null; return; }      // walking away reels in
   act.t += dt * 1000;
   if (act.kind) {
     if (act.t < LAND) return;
@@ -57,7 +28,6 @@ function fishUpdate(dt) {
     tell(`You caught a ${FISH[kind].label.toLowerCase()}!`); changed();
   } else if (act.t > act.bite + HOOK) { act = null; tell('It got away...'); }
 }
-
 // ---- rabbits ----------------------------------------------------------------
 function fishJob(h) {
   if (!h.fish || h.rests > 0 || farm.helpers[h.id].load.length >= h.carry) return null;
@@ -77,7 +47,6 @@ function fishWork(h, dt) {
   notes.push({x: h.x, y: h.y - 26, t: 0, id: 'fish:' + kind});
   changed();
 }
-
 // ---- drawing ----------------------------------------------------------------
 function drawPond(now, p) {
   g.save(); g.translate(p.x - POND.x, p.y - POND.y);
