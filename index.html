@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bunny farm</title>
+<style>
+:root{--ink:#3f3569;--line:#5c4f91;--cream:#f6f3cb}
+*{box-sizing:border-box}
+html,body{min-height:100%;margin:0}
+body{background:#7ba884;color:var(--ink);overflow:hidden;font:600 15px/1.35 system-ui,sans-serif}
+canvas{image-rendering:pixelated;display:block}
+#game{position:absolute;left:0;top:0}
+.stage{position:fixed;inset:0;overflow:hidden}
+#bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:6px;width:max-content;max-width:calc(100% - 32px);padding:8px;background:#d9b183;border:4px solid #a87350;border-radius:12px;box-shadow:inset 0 0 0 2px #e6c699}
+#bar button{position:relative;width:58px;height:58px;flex:0 1 58px;min-width:0;padding:0;background:#ecd2a2;border:3px solid #a87350;border-radius:9px;box-shadow:inset 0 0 0 2px #f6e3ba}
+#bar button:hover{background:#f3dfb5}
+#bar button[aria-pressed=true]{background:#f6e3ba;border-color:#ecd2a2}
+/* corner brackets around the selected slot */
+#bar button[aria-pressed=true]::after,.cursor::after{content:"";position:absolute;inset:-7px;pointer-events:none;--k:#7d5342;
+  background:linear-gradient(var(--k) 0 0) 0 0/15px 4px,linear-gradient(var(--k) 0 0) 0 0/4px 15px,linear-gradient(var(--k) 0 0) 100% 0/15px 4px,linear-gradient(var(--k) 0 0) 100% 0/4px 15px,linear-gradient(var(--k) 0 0) 0 100%/15px 4px,linear-gradient(var(--k) 0 0) 0 100%/4px 15px,linear-gradient(var(--k) 0 0) 100% 100%/15px 4px,linear-gradient(var(--k) 0 0) 100% 100%/4px 15px;background-repeat:no-repeat}
+.slot.cursor::after,#bar .cursor.cursor::after{--k:#5c4f91;z-index:2}
+#bar canvas{width:48px;height:48px;margin:2px auto 0}
+#bar i,#bar b{position:absolute;font-style:normal;font-size:11px;line-height:1}
+#bar i{left:3px;top:3px;color:#8a5f49}
+#bar b{right:3px;bottom:3px;font-size:13px;text-shadow:1px 1px #fffdf0,-1px 1px #fffdf0,1px -1px #fffdf0,-1px -1px #fffdf0}
+.win{background:var(--cream);border:4px solid var(--line);z-index:5;overflow:auto}
+.win[hidden],#hand[hidden]{display:none}
+.win h2{margin:10px 0 5px}.win h2:first-of-type{margin-top:0}.win p{margin:6px 0 0;font-size:13px;font-weight:500}
+#store{position:absolute;left:50%;top:46px;transform:translateX(-50%);width:min(470px,calc(100% - 30px));max-height:calc(100% - 150px);padding:10px 14px}
+.slots{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+#box-slots{display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
+.slot{position:relative;display:block;width:48px;height:44px;padding:0;background:#f3dcb4;border:3px solid #a87350;box-shadow:inset 2px 2px #d9b98c}
+#box-slots .slot{width:100%}
+button.slot:hover{background:#fbeccb;border-color:#7d5342}
+.slot canvas{width:32px;height:32px;margin:3px auto 0}
+.slot b{position:absolute;right:2px;bottom:1px;font-size:13px;line-height:1;text-shadow:1px 1px #fffdf0,-1px 1px #fffdf0,1px -1px #fffdf0,-1px -1px #fffdf0}
+.small{width:24px;height:24px;border-width:2px;box-shadow:none}.small canvas{width:16px;height:16px;margin:2px auto 0}
+
+.locked{background:#d8c3a0;box-shadow:none;border-color:#b8977a}#bag-part[hidden],#box-part[hidden]{display:none}#extra-slots{margin-top:6px}
+
+.picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+.recipe{position:relative;display:flex;align-items:center;gap:8px;padding:4px 8px;text-align:left;background:#ece6c6;border-color:#c9c0dc;color:#6b6289}.recipe canvas{margin:0;flex:none}.recipe>canvas{image-rendering:pixelated;width:32px;height:32px;opacity:.55}
+.recipe.ready{background:#dcefc4;border-color:#669a92;color:var(--ink)}.recipe.ready>canvas{opacity:1}.recipe:hover{border-color:var(--line)}
+.what{flex:1;min-width:0;font-size:14px;line-height:1.2}.what small{display:block;font-size:11px}.needs{display:flex;gap:7px}.needs>span{display:flex;align-items:center;gap:2px;font-size:12px}.needs canvas{width:16px;height:16px}.needs .short{color:#b0483f}
+
+#hand{position:fixed;width:48px;height:44px;transform:translate(-50%,-50%);pointer-events:none;z-index:9}#hand canvas{width:32px;height:32px;margin:3px auto 0}
+#hand b{position:absolute;right:4px;bottom:1px;font-size:13px}
+#begin{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100% - 30px));padding:14px 18px;z-index:8}#begin div{display:flex;gap:8px;margin-top:12px}#begin button{flex:1;padding:8px;font-size:15px}#begin-new{background:#dcefc4;border-color:var(--line)}
+.x{position:absolute;right:10px;top:8px;padding:3px 10px}
+#talk{position:absolute;z-index:6;left:50%;bottom:12px;transform:translateX(-50%);width:min(720px,calc(100% - 24px));height:240px;display:grid;grid-template-columns:minmax(0,1fr) 132px;color:#5a2a1c;font-family:ui-monospace,"DejaVu Sans Mono",monospace;
+  background:linear-gradient(#f6c67c,#fbd595 45%,#f0b56a);border:5px solid #a8562f;outline:4px solid #6b3220;box-shadow:inset 0 0 0 3px #dc8f4c}
+#talk[hidden],#card[hidden],#deal[hidden]{display:none}
+#words{padding:14px 18px 10px;display:flex;flex-direction:column;min-width:0}
+#line{margin:0;flex:1;font-size:18px;line-height:1.35;font-weight:700}#line span+span{visibility:hidden}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#options{display:grid;gap:0 12px}#options.wait{visibility:hidden}
+#options button{display:flex;align-items:center;gap:6px;text-align:left;font-size:15px;font-weight:700;background:none;border:0;padding:3px 6px 3px 22px;position:relative;min-width:0}
+#options button.on{background:rgba(255,246,214,.6)}#options button.on::before{content:"";position:absolute;left:8px;top:50%;margin-top:-5px;border:5px solid transparent;border-left:8px solid #a8562f;border-right:0}
+#who-box{border-left:5px solid #a8562f;box-shadow:inset 3px 0 #dc8f4c;padding:12px 12px 8px 15px;text-align:center}
+#face{background:#cfe3a0;border:4px solid #a8562f}#face canvas{width:78px;height:78px;margin:4px auto 0}
+#who{margin:8px 0 4px;font-size:17px}
+#card,#deal{position:absolute;right:-5px;bottom:calc(100% + 12px);width:270px;padding:10px 14px;background:#fbd595;border:5px solid #a8562f;outline:4px solid #6b3220}
+#deal{width:190px}#deal h2{margin:4px 0;font-size:14px}.deal-item{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700}.deal-item canvas{width:32px;height:32px}
+#new-farm{padding:0 6px;font-size:12px;border-width:2px}.mood[hidden]{display:none}
+#card h2{margin:8px 0 4px;font-size:14px}#card .small{width:21px;height:22px}#card .small canvas{margin-left:0;margin-top:1px}
+.mood{display:block;height:10px;margin-top:4px;border:2px solid var(--line);background:linear-gradient(var(--l) 2px,var(--m) 2px) no-repeat 0 0/var(--w) 100% #fffdf0}
+#helper .mood{height:8px;margin:2px 5px 0}
+#skills{list-style:none;margin:0;padding:0;font-size:14px}#skills li{display:grid;grid-template-columns:104px 1fr;align-items:center;line-height:1.5}
+#skills i{display:flex;gap:2px}#skills u{flex:1;height:11px;border:2px solid #6b3220;background:#fff3d2}#skills u.on{background:linear-gradient(#b7dc9c 3px,#6fb57c 3px)}
+#show-skills{margin-top:8px;width:100%;background:#fff3d2;border-color:#a8562f}#show-skills[hidden]{display:none}
+#shop-head{display:flex;align-items:center;gap:12px;padding-right:80px}#shop-face{width:52px;height:52px;flex:none;background:#cfe5a0;border:3px solid var(--line)}#shop-line{flex:1;font-size:14px!important;font-weight:600!important}#shop-purse{font-size:14px;white-space:nowrap}
+#store[data-mode=craft],#store[data-mode=shop]{width:min(600px,calc(100% - 30px))}
+#hats-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:4px}#hats-slots .slot{width:48px;margin:0 auto}#pattern{margin-top:5px}
+@media(max-width:640px){#talk{grid-template-columns:minmax(0,1fr) 96px;height:260px}#face canvas{width:52px;height:52px}#line{font-size:15px}}
+#helper{grid-template-columns:repeat(4,minmax(0,1fr))}
+#helper button{padding:4px 0}
+#name{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);padding:5px 12px;background:#fffdf0;border:3px solid var(--line);opacity:0;pointer-events:none;white-space:nowrap}
+#hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);margin:0;padding:4px 14px;background:rgba(255,253,240,.9);border:3px solid var(--line);white-space:nowrap;pointer-events:none;z-index:7}#hint:empty{display:none}
+#fire-note{color:#4d7f3f}#fire-note.cold{color:#b0483f}
+#open{position:absolute;left:12px;top:10px;display:flex;gap:6px}#open button{padding:5px 12px;border-color:var(--line)}
+
+h2{font-size:16px;margin:12px 0 6px}h2:first-child{margin-top:0}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#tone,#pattern{grid-template-columns:repeat(8,1fr);gap:4px}
+button{font:inherit;font-size:13px;color:inherit;background:#fffdf0;border:3px solid #c9c0dc;padding:4px 2px;cursor:pointer}
+button:hover{border-color:#9a8cc4}
+button[aria-pressed=true]{border-color:var(--line);background:#dcefc4}
+button:focus-visible{outline:3px solid var(--line);outline-offset:2px}
+button canvas{margin:0 auto 2px}
+button small{display:block;font-weight:500}
+.dot{height:27px;padding:0;background:var(--c);box-shadow:inset 0 -6px var(--d)}
+.dot[aria-pressed=true],.dot:hover{background:var(--c)}
+.dot[aria-pressed=true]{outline:2px solid var(--line);outline-offset:1px}
+.off{opacity:.4;pointer-events:none}
+#trait{margin:6px 0 0;font-size:13px;font-weight:500}
+.keys{margin:12px 0 0;font-size:13px;font-weight:500}
+</style></head><body>
+<main><div class="stage"><canvas id="game" width="320" height="192" role="img" aria-label="A farmer and rabbit helpers on a vegetable farm in a wide meadow"></canvas><div id="store" class="win" role="dialog" aria-label="Storage and cooking" hidden><button type="button" class="x" id="store-close">Close</button>
+<div id="box-part"><h2>Storage box</h2><div id="box-slots" class="slots"></div><p>Left-click takes a stack or puts it all down. Right-click takes half or puts down one. Shift-click sends it across.</p></div>
+<div id="bag-part"><h2>Rabbits</h2><div class="row" id="helper"></div><div id="hats-slots"></div><p id="trait"></p>
+<h2>Hat colours</h2><div class="row" id="tone"></div><div class="row" id="pattern"></div>
+<h2>More slots</h2><div id="extra-slots" class="slots"></div><p id="locks">Trade with a visitor for a bag to open these.</p>
+<p class="keys">WASD walk, Shift run, arrows or 1 to 8 choose, E use, Q drop, I rabbits, C craft, T talk. <button type="button" id="new-farm">New farm</button></p></div>
+<div id="shop-part"><div id="shop-head"><canvas id="shop-face" width="26" height="26"></canvas><p id="shop-line" aria-live="polite"></p><span id="shop-purse">Coins: <b id="shop-money"></b></span></div>
+<h2>Buy</h2><div id="buy" class="picks"></div><h2>Sell</h2><div id="sell" class="picks"></div><p id="sell-none">Bring me vegetables, fish, eggs, milk or dishes and I will buy them.</p><p>Click to buy or sell one, Shift-click to sell all of it. I take things from your bag and your storage box.</p></div>
+<div id="craft-part"><h2>Crafting</h2><p id="fire-note"></p><div id="recipes" class="picks"></div><p>Click a recipe to make one, Shift-click to make all you can. It uses your bag first, then the storage box.</p></div></div><div id="begin" class="win" role="dialog" aria-label="New beginning" hidden><h2>A new way to begin</h2><p>Farms now start small: 1 rabbit, 8 plots and 3 carrot seeds. You earn the rest by trading with visitors.</p><div><button type="button" id="begin-new">Start small</button><button type="button" id="begin-keep">Keep my farm</button></div></div>
+<div id="talk" role="dialog" aria-label="Talk to a rabbit" hidden><div id="card" hidden><ul id="skills"></ul><h2>Holding now</h2><div class="slots" id="carry"></div></div>
+<div id="deal" hidden></div>
+<div id="words"><p id="line" aria-hidden="true"><span></span><span></span></p><p id="line-full" class="sr" aria-live="polite"></p><div id="options"></div></div>
+<div id="who-box"><div id="face"><canvas width="26" height="26"></canvas></div><h2 id="who"></h2><span class="mood" id="talk-mood"></span><button type="button" id="show-skills">Skills (S)</button></div></div><div id="name" role="status"></div><div id="bar" role="group" aria-label="Inventory"></div><p id="hint" aria-live="polite"></p><div id="open"><button type="button" id="open-bag">Rabbits (I)</button><button type="button" id="open-craft">Craft (C)</button></div></div></main>
+<div id="hand" hidden></div>
+
+<script src="assets/hats.js"></script>
+<script src="js/world.js"></script>
+<script src="js/shop.js"></script>
+<script src="js/build.js"></script>
+<script src="js/animals.js"></script>
+<script src="js/pond.js"></script>
+<script src="js/quests.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/lines.js"></script>
+<script src="js/craft.js"></script>
+<script src="js/hatbox.js"></script>
+<script src="js/talk.js"></script>
+<script src="js/play.js"></script>
+<script src="js/ground.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const canvas = $('game'), g = canvas.getContext('2d');
+let W = 320, H = 192;      // what the camera sees; follows the window
+const CELL = 32, FEET = {x: 16, y: 24};
+const ROW = {down: 0, up: 1, right: 2, left: 3};
+const VEC = {up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0]};
+const INK = '#5c4f91';
+
+// ---- crops: real minutes from watering to ripe -----------------------------
+// open index.html?speed=60 to test 60 times faster (that farm is saved separately)
+const SPEED = Math.max(1, Number(new URLSearchParams(location.search).get('speed')) || 1);
+const CROPS = {
+  carrot: {label: 'Carrot', minutes: 5, row: 0},
+  daikon: {label: 'Daikon', minutes: 10, row: 1},
+  pumpkin: {label: 'Pumpkin', minutes: 15, row: 2},
+  strawberry: {label: 'Strawberry', minutes: 7, row: 3},
+  corn: {label: 'Corn', minutes: 12, row: 4},
+  rice: {label: 'Rice', minutes: 8, row: 5},
+  wheat: {label: 'Wheat', minutes: 6, row: 6},
+  tomato: {label: 'Tomato', minutes: 9, row: 7},
+};
+const KINDS = Object.keys(CROPS);
+const SEED_DROP = [0.8, 2.0];        // seeds given back when you harvest
+const RABBIT_SEED_DROP = [0.6, 1.4]; // and when a rabbit does
+const PLOTS = [], COLS = 10, ROWS = 5, TILE = {w: 20, h: 18};
+for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) PLOTS.push({x: 70 + c * TILE.w, y: 62 + r * TILE.h});   // centres
+
+// ---- rabbit helpers: slow, each a little better at one thing, none as fast as the owner
+const OWNER = {walk: 55, run: 95};           // the owner waters in 1.2 s and harvests in 0.9 s
+const HELPERS = [                            // walk in pixels a second; water, pull and plant in ms; carry = things at once; only rabbits with a fish time can fish, luck is their catch chance
+  {id: 'mochi', label: 'Mochi', trait: 'Quick feet', walk: 26, water: 6000, pull: 6000, plant: 4000, best: 'plant', fav: 'soup', hobby: 'run', carry: 5, home: {x: 18, y: 72}},
+  {id: 'latte', label: 'Latte', trait: 'Good at watering', walk: 14, water: 3000, pull: 7000, plant: 6000, fish: 24000, luck: 0.45, skill: 'lucky fisher', best: 'water', fav: 'stew', hobby: 'nap', carry: 5, home: {x: 34, y: 92}},
+  {id: 'misty', label: 'Misty', trait: 'Strong puller', walk: 14, water: 6000, pull: 3000, plant: 7000, best: 'pull', fav: 'salad', hobby: 'roll', carry: 5, home: {x: 18, y: 112}},
+  {id: 'cocoa', label: 'Cocoa', trait: 'Big pockets', walk: 14, water: 7000, pull: 5000, plant: 6000, fish: 14000, skill: 'fast fisher', best: 'fish', fav: 'pie', hobby: 'chase', carry: 10, home: {x: 34, y: 132}},
+];
+const BOX = {x: 160, y: 43};                 // middle of its base
+
+// ---- animations: [column, ms] ----------------------------------------------
+// a bounce that never stops: 8 frames in columns 16-23; the same with closed eyes is 8 columns further on
+const IDLE = [];
+for (let loop = 0; loop < 5; loop++) for (let i = 0; i < 8; i++) IDLE.push([16 + i + (loop === 2 && (i === 2 || i === 3) || loop === 4 && (i === 0 || i === 2) ? 8 : 0), 100]);
+const EAR_POSE = [2, 2, 3, 3, 4, 5, 0, 0];   // which ears a hat shows on each bounce frame
+const WALK = [[0, 100], [1, 120], [2, 100], [3, 120]];
+const ACTS = {
+  water: {seq: [[6, 220], [7, 160], [8, 160], [7, 160], [8, 160], [7, 160], [9, 160]], at: 700},
+  plant: {seq: [[10, 200], [11, 200], [12, 200], [13, 120], [12, 160], [13, 120]], at: 420},
+  pull: {seq: [[14, 220], [15, 110], [14, 160], [15, 110], [14, 200], [15, 80]], at: 860},
+  milk: {seq: [[14, 260], [15, 200], [14, 260], [15, 200], [14, 260], [15, 200], [14, 120]], at: 1380},
+  chop: {seq: [[10, 200], [12, 180], [10, 80]], at: 210},
+  dig: {seq: [[10, 200], [11, 90], [12, 180], [10, 200], [11, 90], [12, 260]], at: 800},
+};
+const length = seq => seq.reduce((n, f) => n + f[1], 0);
+function column(seq, t) { t %= length(seq); for (const [c, ms] of seq) { if (t < ms) return c; t -= ms; } }
+
+// ---- saved farm ------------------------------------------------------------
+const SAVE = 'bunny-farm' + (SPEED > 1 ? '-fast' : '');
+let farm = {
+  plots: PLOTS.map(() => null),               // {kind, watered: time in ms or 0}
+  bag: [{id: 'seed:carrot', n: START.seeds}, {id: 'tool:axe', n: 1}, ...Array(BAG - 2).fill(null)], axe: true,
+  trees: null, fires: [], built: [], animals: [], nextTree: 20,
+  land: PLOTS.map((_, i) => START.land(i)),    // which plots are dug
+  rabbits: [...START.rabbits], crops: [...START.crops], recipes: [...START.recipes],
+  money: 0, trades: 0, fresh: true, nextGuest: FIRST_GUEST, guests: [], eggs: [],
+  box: Array(STORE).fill(null), craft: [], hand: null, ground: [],
+  slot: 0, x: 150, y: 150, dir: 'down',
+  helpers: Object.fromEntries(HELPERS.map(h => [h.id, {hat: '', colours: {}}])), chosen: 'mochi',
+};
+try {
+  const old = JSON.parse(localStorage.getItem(SAVE));
+  if (old && old.plots) {
+    if (!old.helpers && old.colours) farm.helpers.mochi = {hat: old.hat, colours: old.colours};   // the first rabbit keeps your old hat
+    farm = {...farm, ...old, helpers: {...farm.helpers, ...old.helpers}, plots: PLOTS.map((_, i) => old.plots[i] || null)};                   // the old farm had 12 plots
+  }
+  if (old?.plots && !old.rabbits) {           // farms from before visitors keep all they had
+    farm.rabbits = HELPERS.map(h => h.id); farm.crops = ['carrot', 'daikon', 'pumpkin']; farm.land = PLOTS.map(() => true); farm.fresh = false;
+    farm.recipes = ['soup', 'salad', 'stew', 'curry', 'pie', 'feast', 'grill', 'sushi', 'fishsoup', 'fishpie'];
+  }
+  if (old?.plots && !old.axe) farm.axe = false;                                   // gets its axe below
+  if (farm.guest) farm.guests = [{who: farm.guest.id, quest: farm.guest.quest, wait: 0}];      // one visitor at a time, before there was a queue
+  if (farm.egg) farm.eggs = [farm.egg];
+  delete farm.guest; delete farm.egg;
+  if (old?.plots && !old.bag) {               // farms from before slots: move everything over
+    farm.bag = Array(BAG).fill(null); farm.box = Array(STORE).fill(null);
+    for (const [slots, from] of [[farm.bag, old], [farm.box, old.box || {}]])
+      for (const k of KINDS) { give(slots, 'seed:' + k, from.seeds?.[k] || 0); give(slots, 'veg:' + k, from.basket?.[k] || 0); }
+    delete farm.seeds; delete farm.basket; delete farm.slots;
+  }
+} catch {}
+// ---- inventory bar (slots and items are in js/storage.js)
+const heldSeed = () => { const {type, kind} = split(farm.bag[farm.slot]?.id); return type === 'seed' ? kind : null; };
+function choose(i) {
+  if (i === farm.slot) return;
+  farm.slot = i; changed();
+  tell(farm.bag[i] ? itemName(farm.bag[i].id) : '');
+}
+function tell(text) {
+  const tag = $('name');
+  tag.getAnimations().forEach(a => a.cancel());
+  if (!text) return;
+  tag.textContent = text;
+  tag.animate([{opacity: 1}, {opacity: 1, offset: .4}, {opacity: 0}], 2200);   // stays a moment, then fades slowly
+}
+let resetting = false;
+const save = () => { if (!resetting) try { localStorage.setItem(SAVE, JSON.stringify(farm)); } catch {} };
+for (const h of HELPERS) farm.helpers[h.id] = {seed: {kind: null, n: 0}, load: [], role: h.best, mood: 100, ...farm.helpers[h.id], ...(farm.rabbits.includes(h.id) ? {} : {hat: ''})};   // what it carries, its job and its mood
+putBack();
+for (const c of farm.craft) if (c && !give(farm.bag, c.id, c.n) && !give(farm.box, c.id, c.n)) farm.ground.push({...c, x: farm.x, y: farm.y, t: 0, away: true});      // crafting had slots once
+farm.craft = [];
+delete farm.hat; delete farm.colours; delete farm.kind;
+farm.x = clampX(farm.x); farm.y = clampY(farm.y);
+pushOut(farm); farm.ground.forEach(s => pushOut(s));      // the pond is newer than some farms
+addEventListener('pagehide', save);
+
+const growMs = p => CROPS[p.kind].minutes * 60000 / SPEED;
+const progress = p => p.watered ? Math.max(0, Math.min(1, (Date.now() - p.watered) / growMs(p))) : 0;
+const stage = f => f >= 1 ? 4 : f >= .65 ? 3 : f >= .3 ? 2 : f >= .06 ? 1 : 0;
+function clock(p) {
+  const s = Math.ceil((growMs(p) - (Date.now() - p.watered)) / 1000);
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+// 1.4 means one seed for sure and a 40% chance of a second
+function dropSeeds([low, high]) {
+  const n = low + Math.random() * (high - low);
+  return Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
+}
+
+// ---- input: physical keys, so a Thai layout works too ----------------------
+const KEYS = {KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right'};
+const held = [];
+let fast = false;
+addEventListener('keydown', e => {
+  fast = e.shiftKey;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (talkKey(e)) return;
+  if (e.code === 'KeyQ') { e.preventDefault(); if (!e.repeat) dropKey(e.shiftKey); return; }
+  if (e.code === 'KeyI' || e.code === 'KeyC') { e.preventDefault(); const mode = e.code === 'KeyI' ? 'bag' : 'craft'; if (!e.repeat) openStore(storeMode === mode ? null : mode); return; }
+  if (storeKey(e)) return;
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); return choose((farm.slot + (e.code === 'ArrowLeft' ? farm.bag.length - 1 : 1)) % farm.bag.length); }
+  if (e.code === 'ArrowUp' || e.code === 'ArrowDown') return e.preventDefault();
+  const shut = () => { openStore(false); openTalk(null);};
+  if (e.code === 'Escape') shut();
+  if (KEYS[e.code]) { shut(); e.preventDefault(); if (!held.includes(e.code)) held.push(e.code); return; }
+  if (e.code === 'Space' && e.target.closest?.('button')) return;     // let a focused button have it
+  if (e.code === 'KeyE' || e.code === 'Space') { e.preventDefault(); if (!e.repeat) use(); }
+  if (e.code === 'KeyT') { e.preventDefault(); if (!e.repeat) nearShop() && !nearRabbit() ? openShop() : openTalk(nearRabbit()?.id || farm.chosen); }   // the closest rabbit, or the one chosen in the panel
+  const n = /^(?:Digit|Numpad)([1-8])$/.exec(e.code);
+  if (n) { e.preventDefault(); if (!e.repeat) choose(n[1] - 1); }
+});
+addEventListener('keyup', e => { fast = e.shiftKey; const i = held.indexOf(e.code); if (i >= 0) held.splice(i, 1); });
+addEventListener('blur', () => { held.length = 0; fast = false; });
+
+// ---- game ------------------------------------------------------------------
+// [cell in props.png, x and y of its base, solid half width (0 = walk through)]
+const PROPS = [[0, 30, 32, 5], [0, 122, 28, 5], [2, 296, 34, 7], [1, 74, 28, 0], [1, 214, 28, 0],
+  [1, 12, 54, 0], [1, 40, 148, 0], [0, 298, 150, 5], [1, 250, 150, 0], ...scenery()];
+retile();
+for (const o of [farm, ...farm.fires, ...farm.ground, ...farm.animals]) if (inShop(o.x, o.y, 12) || Math.abs(o.x - SHOP.x) < 40 && Math.abs(o.y - SHOP.y) < 8) o.y = SHOP.y + 18;      // the shop is newer than some farms
+if (inShop(farm.x, farm.y, 12) || farm.fires.some(f => Math.abs(farm.x - f.x) < 14 && Math.abs(farm.y - f.y) < 7)) { farm.x = 200; farm.y = 46; }
+if (!farm.trees) { farm.trees = []; for (let i = 0; i < TREE_START; i++) sprout(Math.random() * 55); }
+if (!farm.axe) { farm.axe = true; if (!give(farm.bag, 'tool:axe', 1) && !give(farm.box, 'tool:axe', 1)) farm.ground.push({id: 'tool:axe', n: 1, x: 150, y: 160, t: 0, away: true}); }
+const blocked = (x, y) => x < WORLD.x0 + 8 || x > WORLD.x1 - 8 || y < WORLD.y0 + 26 || y > WORLD.y1 - 8 || inPond(x, y, 3) || inShop(x, y) || solidAt(x, y) || Math.abs(x - BOX.x) < 18 && y > BOX.y - 14 && y < BOX.y + 3 ||
+  PROPS.some(([, px, py, r]) => r && Math.abs(x - px) < r + 5 && Math.abs(y - py) < 5) || farm.fires.some(f => Math.abs(x - f.x) < 14 && Math.abs(y - f.y) < 7) ||
+  farm.trees.some(t => Math.abs(x - t.x) < 14 && Math.abs(y - t.y) < 6 && treeRadius(t) && Math.abs(x - t.x) < treeRadius(t) + 5);
+const me = {anim: IDLE, t: 0};
+let act = null;          // {name, t, plot, done, kind} of the owner
+let bits = [];           // little flying pixels
+let notes = [];          // rising text
+
+const holdsHoe = () => holds('tool:hoe');
+function facing() {      // the plot in front of the rabbit
+  const [dx, dy] = VEC[farm.dir], x = farm.x + dx * 14, y = farm.y - 3 + dy * 13;
+  const i = PLOTS.findIndex(p => x >= p.x - TILE.w / 2 && x < p.x + TILE.w / 2 && y >= p.y - TILE.h / 2 && y < p.y + TILE.h / 2);
+  return farm.land[i] || holdsHoe() ? i : -1;
+}
+const nearBox = () => Math.abs(farm.x - BOX.x) < 26 && Math.abs(farm.y - BOX.y) < 22 && (farm.dir === 'up' ? farm.y > BOX.y : farm.dir === 'down' ? farm.y < BOX.y : farm.dir === 'left' ? farm.x > BOX.x : farm.x < BOX.x);
+function nearRabbit() {
+  const near = [...crew, ...waiting()].map(h => [Math.hypot(h.x - farm.x, h.y - farm.y), h]).sort((a, b) => a[0] - b[0])[0];
+  return near && near[0] < 30 ? near[1] : null;
+}
+canvas.onclick = e => {               // click a rabbit to talk to it
+  const r = canvas.getBoundingClientRect(), b = canvas.clientLeft, x = (e.clientX - r.left - b) / canvas.clientWidth * W + cam.x, y = (e.clientY - r.top - b) / canvas.clientHeight * H + cam.y;
+  const h = [...crew, ...waiting()].find(h => Math.abs(h.x - x) < 10 && y > h.y - 24 && y < h.y + 3);
+  if (h) openTalk(h.id); else if (Math.abs(x - SHOP.x) < 38 && y > SHOP.y - 66 && y < SHOP.y) openShop();
+};
+function use() {
+  if (act?.name === 'fish') return reel();
+  if (act) return;
+  if (!$('store').hidden) return openStore(false);
+  if (nearBox()) return openStore('box');
+  if (nearShop() && farm.dir === 'up') return openShop();
+  const v = waiting().map(v => [Math.hypot(v.x - farm.x, v.y - farm.y), v]).filter(([d, v]) => d < 26 && (v.x - farm.x) * VEC[farm.dir][0] + (v.y - farm.y) * VEC[farm.dir][1] > 4).sort((a, b) => a[0] - b[0])[0];
+  if (v) return openTalk(v[1].id);
+  const cow = facedCow(), built = facedBuild(), fire = facedFire(), tree = facedTree();
+  if (cow) return milk(cow);
+  if (built) return useBuild(built);
+  if (fire) return useFire(fire);
+  if (tree) { if (holds('tool:axe')) act = {name: 'chop', t: 0, tree}; else tell('Hold the axe to chop this down'); return; }
+  if (holds('tool:fire')) return placeFire();
+  if (isBuild(farm.bag[farm.slot]?.id)) return placeBuild(farm.bag[farm.slot].id);
+  if (facesPond()) return castLine();
+  const plot = facing(), p = farm.plots[plot];
+  if (plot < 0) return;
+  if (!farm.land[plot]) act = {name: 'dig', t: 0, plot};
+  else if (!p) { const kind = heldSeed(); if (kind) act = {name: 'plant', t: 0, plot, kind}; }
+  else if (!p.watered) act = {name: 'water', t: 0, plot};
+  else if (progress(p) >= 1) act = {name: 'pull', t: 0, plot, kind: p.kind};
+}
+function burst(x, y, colours, n, up) {
+  for (let i = 0; i < n; i++) bits.push({x: x + (i % 5 - 2) * 2, y, vx: (i % 5 - 2) * 11 + Math.random() * 8 - 4, vy: -up - Math.random() * 25, life: .5, c: colours[i % colours.length]});
+}
+// every seed of a kind, wherever it is
+const allSeeds = kind => [farm.bag, farm.box, farm.craft, farm.ground, [farm.hand]].reduce((n, slots) => n + count(slots, 'seed:' + kind), 0)
+  + Object.values(farm.helpers).reduce((n, h) => n + (h.seed.kind === kind ? h.seed.n : 0) + h.load.reduce((m, l) => m + (l.kind === kind ? l.seeds : 0), 0), 0);
+function finish({name, plot, kind}, pack) {      // the moment the work takes effect; pack = what a rabbit carries
+  const {x, y} = PLOTS[plot];
+  if (name === 'dig') { farm.land[plot] = true; take(farm.bag, 'tool:hoe', 1); burst(x, y, ['#c99a78', '#a97a62', '#a9c463'], 10, 40); }
+  if (name === 'plant') { if (pack) pack.seed.n--; else take(farm.bag, 'seed:' + kind, 1); farm.plots[plot] = {kind, watered: 0}; burst(x, y, ['#c99a78', '#dcb48f'], 5, 20); }
+  if (name === 'water') farm.plots[plot].watered = Date.now();
+  if (name === 'pull') {
+    farm.plots[plot] = null; burst(x, y, ['#c99a78', '#a97a62', '#8fbf92'], 10, 40);
+    let n = dropSeeds(pack ? RABBIT_SEED_DROP : SEED_DROP);
+    // never leave the farm stuck without a kind of vegetable
+    if (!n && !allSeeds(kind) && !farm.plots.some(p => p?.kind === kind)) n = 1;
+    if (pack) pack.load.push({kind, seeds: n}); else { collect('veg:' + kind, 1); collect('seed:' + kind, n); }
+    notes.push({x, y: y - 8, t: 0, n, kind});
+  }
+  changed();
+}
+const pour = ({x, y}) => { for (let i = 0; i < 2; i++) bits.push({x: x - 6 + Math.random() * 12, y: y - 12, vx: 0, vy: 30, life: .22, c: i ? '#7fb6e6' : '#cbe8f8'}); };
+
+// ---- helpers find their own work -------------------------------------------
+const makeRabbit = (h, x = h.home.x, y = h.home.y) => ({...h, x, y, dir: 'down', anim: IDLE, t: h.home.y * 7, job: null, rest: 0, play: null, bored: 2, rests: 0});
+const crew = HELPERS.filter(h => farm.rabbits.includes(h.id)).map(h => makeRabbit(h));
+function addRabbit(id, x, y) {       // fresh from the egg
+  farm.rabbits.push(id); crew.push(makeRabbit(HELPERS.find(h => h.id === id), x, y));
+  helperPanel(); hatPanel(); changed();
+}
+function needs(i) {      // what plot i needs right now
+  const p = farm.plots[i];
+  return !farm.land[i] ? null : !p ? 'plant' : !p.watered ? 'water' : progress(p) >= 1 ? 'pull' : null;
+}
+const taken = i => act?.plot === i || crew.some(o => o.job?.plot === i);
+const emptyPlot = () => PLOTS.some((_, i) => farm.land[i] && !farm.plots[i] && !taken(i));
+function findJob(h) {
+  const pack = farm.helpers[h.id];
+  if (pack.role === 'fish') return fishJob(h);
+  let best = null, score = Infinity;
+  PLOTS.forEach((p, i) => {
+    const name = needs(i);
+    if (name !== pack.role || taken(i) || name === 'plant' && !pack.seed.n || name === 'pull' && pack.load.length >= h.carry) return;
+    // seconds until it would be done, nearest first
+    const s = Math.hypot(p.x - h.x, p.y - h.y) / h.walk + h[name] / 1000;
+    if (s < score) { score = s; best = {plot: i, name, kind: farm.plots[i]?.kind || pack.seed.kind, t: 0, side: h.x > p.x ? 1 : -1}; }
+  });
+  return best;
+}
+function walkTo(h, x, y, dt, speed = h.walk) {      // true once there
+  const dx = x - h.x, dy = y - h.y, d = Math.hypot(dx, dy), step = speed * dt;
+  if (d <= step) { h.x = x; h.y = y; return true; }
+  h.x += dx / d * step; h.y += dy / d * step; pushOut(h, 2);
+  h.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+  if (h.anim !== WALK) { h.anim = WALK; h.t = 100; }
+  h.t += dt * 1000 * Math.max(.45, speed / 40);      // slow feet for slow rabbits
+  return false;
+}
+function rest(h, dt) { if (h.anim !== IDLE) { h.anim = IDLE; h.t = 0; } h.t += dt * 1000; }
+// at the box: put the harvest in, bring back seeds that have nowhere to go, take new ones
+function boxKind() {               // the kind of seed there is most of, or null
+  const [n, kind] = KINDS.map(k => [count(farm.box, 'seed:' + k), k]).sort((a, b) => b[0] - a[0])[0];
+  return n ? kind : null;
+}
+function boxTrip(h) {
+  const {load, seed, role} = farm.helpers[h.id];
+  if (load.length >= h.carry || load.length && role !== 'pull' && role !== 'fish' || seed.n && role !== 'plant') return true;
+  if (findJob(h)) return false;
+  return load.length > 0 || role === 'plant' && (seed.n ? !emptyPlot() : emptyPlot() && !!boxKind());
+}
+function swapAtBox(h) {
+  const pack = farm.helpers[h.id];
+  if (pack.role === 'fish') h.rests = FISH_REST;
+  pack.load = pack.load.filter(l => {      // keeps whatever does not fit
+    if (l.seeds && give(farm.box, 'seed:' + l.kind, l.seeds)) l.seeds = 0;
+    return l.seeds || !give(farm.box, (l.type || 'veg') + ':' + l.kind, 1);
+  });
+  if (pack.seed.n && (pack.role !== 'plant' || !emptyPlot()) && give(farm.box, 'seed:' + pack.seed.kind, pack.seed.n)) pack.seed.n = 0;
+  const kind = boxKind();
+  if (pack.role === 'plant' && !pack.seed.n && kind && emptyPlot()) pack.seed = {kind, n: take(farm.box, 'seed:' + kind, h.carry)};
+  changed();
+}
+const SLEEP = [[30, 1100], [29, 300], [28, 500], [29, 300]];
+function helperUpdate(h, dt) {
+  const pack = farm.helpers[h.id], before = moodOf(h.id);
+  pack.mood = Math.max(0, pack.mood - dt * 100 / (MOOD_MINUTES * 60));
+  if (moodOf(h.id) !== before) changed();
+  if (talkTo === h.id) h.meal = null;
+  else if (mealUpdate(h, dt / Math.min(before.slow, 3.5))) return;
+  if (asleep(h.id)) { h.job = h.play = null; h.dir = 'down'; if (h.anim !== SLEEP) { h.anim = SLEEP; h.t = 0; } h.t += dt * 1000; return; }
+  if (talkTo === h.id) { h.dir = 'down'; h.play = null; if (h.job) h.job.there = false; return rest(h, dt); }   // stops to listen
+  h.rests = before.slow > 1 ? 0 : h.rests - dt;
+  dt /= before.slow;                  // sad rabbits do everything more slowly
+  // someone else got there first
+  if (h.job && !h.job.box && h.job.name !== 'fish' && (needs(h.job.plot) !== h.job.name || act?.plot === h.job.plot)) { h.job = null; h.rest = .6; }
+  if (!h.job) {
+    if ((h.rest -= dt) > 0) return rest(h, dt);
+    h.job = boxTrip(h) ? {box: true, t: 0} : findJob(h);
+    if (!h.job) {
+      if (before.slow > 1) h.play = null;        // too sad to play
+      if (h.play) return playUpdate(h, dt);
+      if (walkTo(h, h.home.x, h.home.y, dt)) { h.dir = 'down'; rest(h, dt); if ((h.bored -= dt) < 0 && before.slow === 1) startPlay(h); }
+      return;
+    }
+    h.play = null; h.bored = 2;
+  }
+  if (h.job.name === 'fish') return fishWork(h, dt);
+  const j = h.job, p = PLOTS[j.plot];
+  if (j.box) {
+    if (!j.there) { j.there = walkTo(h, BOX.x - 18 + crew.indexOf(h) * 12, BOX.y + 7, dt); return; }
+    h.dir = 'up'; j.t += dt * 1000;
+    if (j.t > 900) { swapAtBox(h); h.job = null; h.rest = .3; }
+    return;
+  }
+  if (!j.there) { j.there = walkTo(h, p.x + j.side * 13, p.y + 4, dt); return; }
+  h.dir = j.side < 0 ? 'right' : 'left';
+  j.t += dt * 1000;
+  if (j.name === 'water' && j.t > 300 && j.t < h.water - 300) pour(p);
+  if (j.t >= h[j.name]) { finish(j, pack); h.job = null; h.rest = .5; }
+}
+function helperColumn(h) {
+  const j = h.job;
+  if (h.meal?.there) return column([[10, 160], [11, 160], [12, 200], [11, 160]], h.meal.t * 1000);
+  if (!j?.there) return column(h.anim, h.t);
+  if (j.box) return j.t < 450 ? 10 : 11;
+  if (j.name === 'fish') return h.fish - j.t < 600 ? 15 : Math.floor(j.t / 900) % 5 === 4 ? 0 : 10;
+  if (j.name === 'plant') return column([[10, 700], [11, 400], [12, 900], [13, 400]], j.t);
+  if (j.name === 'water') return j.t < 300 ? 6 : j.t > h.water - 300 ? 9 : 7 + Math.floor(j.t / 200) % 2;
+  return column([[14, 420], [15, 160]], j.t);
+}
+function update(dt) {
+  bits = bits.filter(b => (b.life -= dt) > 0);
+  for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 160 * dt; }
+  notes = notes.filter(n => (n.t += dt) < 1.6);
+  for (const h of crew) helperUpdate(h, dt);
+  groundUpdate(dt); guestUpdate(dt); worldUpdate(dt);
+  for (const a of farm.animals) animalUpdate(a, dt);
+  if (act?.name === 'fish') return fishUpdate(dt);
+  if (act) {
+    const a = ACTS[act.name];
+    act.t += dt * 1000;
+    if (act.name === 'water' && act.t > 220 && act.t < 1000) pour(act.at || PLOTS[act.plot]);
+    if (!act.done && act.t >= a.at) { act.done = true; if (act.tree) chopHit(act.tree); else if (act.then) { act.then(); changed(); } else finish(act); }
+    if (act.t >= length(a.seq)) { act = null; me.anim = IDLE; me.t = 0; }
+    return;
+  }
+  let dx = 0, dy = 0;
+  for (const d of new Set(held.map(k => KEYS[k]))) { dx += VEC[d][0]; dy += VEC[d][1]; }
+  const moving = dx || dy, anim = moving ? WALK : IDLE;
+  if (anim !== me.anim) { me.anim = anim; me.t = moving ? 100 : 0; }
+  me.t += dt * 1000 * (moving && fast ? 1.6 : 1);
+  if (!moving) return;
+  const newest = held.map(k => KEYS[k]).filter(d => VEC[d][0] * dx + VEC[d][1] * dy > 0).pop();
+  if (newest) farm.dir = newest;
+  const step = (fast ? OWNER.run : OWNER.walk) * dt / Math.hypot(dx, dy);
+  if (!blocked(farm.x + dx * step, farm.y)) farm.x += dx * step;
+  if (!blocked(farm.x, farm.y + dy * step)) farm.y += dy * step;
+}
+
+// ---- drawing ---------------------------------------------------------------
+const art = {}, hatSheets = {};
+const box = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+const wears = id => farm.helpers[id] || VISITORS[id] || KEEPER;
+const colours = (id, n) => wears(id).colours[n] || HATS[n].colours;
+function hatSheet(id, n) {   // down, up, right, left for each ear pose
+  const [a, b] = colours(id, n), key = [id, n, a, b].join();
+  if (hatSheets[key]) return hatSheets[key];
+  const pal = {...FURS[id], 1: TONES[a][0], 2: TONES[a][1], 3: TONES[a][2], 4: TONES[b][0], 5: TONES[b][1]};
+  const c = document.createElement('canvas'), q = c.getContext('2d');
+  c.width = CELL * HATS[n].views.length; c.height = 16;
+  HATS[n].views.forEach((v, i) => v.forEach((row, y) => [...row].forEach((k, x) => { if (k !== '.') { q.fillStyle = pal[k]; q.fillRect(i * CELL + x, y, 1, 1); } })));
+  return hatSheets[key] = c;
+}
+function rabbit(q, id, col, dir, x, y) {
+  const row = ROW[dir] * CELL, body = art['rabbit_' + id], hat = wears(id).hat;
+  if (!hat) return q.drawImage(body, col * CELL, row, CELL, CELL, x, y, CELL, CELL);
+  // the hat sheet brings its own ears, so skip the ones on the head
+  const top = 12 + DIP[col], pose = col === 5 ? 1 : col >= 16 ? EAR_POSE[(col - 16) % 8] : 0;
+  q.drawImage(body, col * CELL, row + top, CELL, CELL - top, x, y + top, CELL, CELL - top);
+  q.drawImage(hatSheet(id, hat), (ROW[dir] + pose * 4) * CELL, 0, CELL, 16, x, y + DIP[col], CELL, 16);
+}
+const crop = (q, kind, st, x, y) => q.drawImage(art.crops, st * 16, CROPS[kind].row * 16, 16, 16, x, y, 16, 16);
+
+// 3x5 pixel digits
+const DIGITS = {0: 'eaaae', 1: '4c444', 2: 'e2e8e', 3: 'e262e', 4: 'aae22', 5: 'e8e2e', 6: 'e8eae', 7: 'e2244', 8: 'eaeae', 9: 'eae2e', ':': '04040', '+': '04e40'};
+function digits(s, x, y, c) {
+  g.fillStyle = c;
+  for (const ch of String(s)) {
+    [...DIGITS[ch]].forEach((h, j) => { const v = parseInt(h, 16); for (let i = 0; i < 3; i++) if (v & (8 >> i)) g.fillRect(x + i, y + j, 1, 1); });
+    x += 4;
+  }
+}
+function bar(f, x, y, main, light) {      // 16 pixels wide, a notch every quarter
+  const w = Math.floor(14 * f);
+  box(INK, x - 8, y, 16, 1); box(INK, x - 8, y + 4, 16, 1); box(INK, x - 9, y + 1, 1, 3); box(INK, x + 8, y + 1, 1, 3);
+  box('#f6f3cb', x - 8, y + 1, 16, 3); box('#dcd3df', x - 7, y + 3, 14, 1);
+  box(main, x - 7, y + 1, w, 3); box(light, x - 7, y + 1, w, 1);
+  for (let i = -4; i < 6; i += 4) box('rgba(92,79,145,.35)', x + i, y + 1, 1, 3);
+}
+function timeBar(p, x, y) {
+  const f = progress(p);
+  bar(f, x, y, ...(f < .35 ? ['#f0a04f', '#ffcf9a'] : f < .75 ? ['#e8c95a', '#fff0a8'] : ['#6fb57c', '#b7dc9c']));
+}
+function snooze(x, y, now) {        // snot bubble and rising Zs
+  const k = now % 2400 / 2400, r = k < .75 ? 1 + k * 5 : Math.max(1, 4.7 - (k - .75) * 15);
+  const cx = x + 1 + r, cy = y - 5;
+  for (let a = -6; a <= 6; a++) for (let b = -6; b <= 6; b++) {
+    const d = Math.hypot(a, b);
+    if (d <= r) box(d > r - 1 ? '#7d9fd6' : '#d8f0fb', Math.round(cx) + a, Math.round(cy) + b, 1, 1);
+  }
+  if (r > 2) box('#ffffff', Math.round(cx - r / 2), Math.round(cy - r / 2), 1, 1);
+  zzz(x, y, now);
+}
+function zzz(x, y, now) {
+  for (let i = 0; i < 3; i++) {
+    const t = (now / 2700 + i / 3) % 1, s = 3 + Math.floor(t * 3), X = Math.round(x + 9 + t * 7 + Math.sin(t * 9)), Y = Math.round(y - 20 - t * 16);
+    if (t > .92) continue;
+    for (const [c, o] of [['#fffdf0', 1], [INK, 0]]) {
+      box(c, X + o, Y + o, s, 1); box(c, X + o, Y + o + s - 1, s, 1);
+      for (let j = 1; j < s - 1; j++) box(c, X + o + s - 1 - j, Y + o + j, 1, 1);
+    }
+  }
+}
+function draw(now) {
+  g.imageSmoothingEnabled = false;
+  moveCamera();
+  g.setTransform(1, 0, 0, 1, -cam.x, -cam.y);
+  drawLand();
+  for (const p of PONDS) if (seen(p.x, p.y, 60)) drawPond(now, p);
+  const aim = act ? act.plot : facing(), list = [];
+  PROPS.forEach(([c, px, py, r]) => seen(px, py, 16) && list.push([r ? py : 0, () => g.drawImage(art.props, c * 16, 0, 16, 16, px - 8, py - 15, 16, 16)]));
+  PLOTS.forEach(({x, y}, i) => { if (farm.land[i]) box('#8f6a5c', x - 11, y - 10, 22, 21); });      // rim around the bed
+  PLOTS.forEach(({x, y}, i) => {
+    const p = farm.plots[i];
+    if (farm.land[i]) g.drawImage(art.soil, p?.watered ? 20 : 0, 0, 20, 18, x - 10, y - 9, 20, 18);
+    if (i === aim) list.push([1, () => { for (const [a, b] of [[-10, -9], [9, -9], [-10, 8], [9, 8]]) {
+      const sx = a < 0 ? 0 : -3, sy = b < 0 ? 0 : -3;
+      box('#fffdf0', x + a + sx, y + b, 4, 1); box('#fffdf0', x + a, y + b + sy, 1, 4);
+    } }]);
+    if (!p) return;
+    const st = stage(progress(p)), who = act?.plot === i ? act : crew.map(h => h.job).find(j => j?.there && j.plot === i);
+    const pulling = who?.name === 'pull';
+    const wob = pulling ? Math.round(Math.sin(who.t / 35)) : 0, lift = pulling && (who === act ? column(ACTS.pull.seq, act.t) : column([[14, 420], [15, 160]], who.t)) === 15 ? 2 : 0;
+    list.push([st ? y + 5 : 1, () => crop(g, p.kind, st, x - 8 + wob, y - 7 - lift)]);
+  });
+  list.push([BOX.y, () => g.drawImage(art.box, storeMode === 'box' || crew.some(h => h.job?.box && h.job.there) ? 28 : 0, 0, 28, 22, BOX.x - 14, BOX.y - 21, 28, 22)]);
+  const x = Math.round(farm.x), y = Math.round(farm.y);
+  const shadow = (x, y) => { box('rgba(92,79,145,.2)', x - 7, y - 1, 14, 2); box('rgba(92,79,145,.2)', x - 5, y + 1, 10, 1); };
+  list.push([farm.y, () => {
+    shadow(x, y);
+    g.drawImage(art.owner, (act?.name === 'fish' ? (act.kind ? 15 : 10) : act ? column(ACTS[act.name].seq, act.t) : column(me.anim, me.t)) * CELL, ROW[farm.dir] * CELL, CELL, CELL, x - FEET.x, y - FEET.y, CELL, CELL);
+    if (act?.name === 'fish') drawLine(farm.x, farm.y, farm.dir, act.x, act.y, {bite: biting(), kind: act.kind, land: Math.min(1, act.t / LAND)}, now);
+  }]);
+  if (biting()) list.push([1e6, () => drawBite(farm.x, farm.y)]);
+  for (const h of crew) list.push([h.y, () => {
+    const X = Math.round(h.x), Y = Math.round(h.y);
+    shadow(X, Y);
+    if (playing(h)) playBody(h, X, Y); else rabbit(g, h.id, helperColumn(h), h.dir, X - FEET.x, Y - FEET.y);
+    if (h.job?.name === 'fish' && h.job.there) drawLine(h.x, h.y, 'right', h.x + 25, h.y - 1, {bite: h.fish - h.job.t < 600}, now);
+  }]);
+  if (seen(SHOP.x, SHOP.y, 70)) list.push([SHOP.y, () => drawShop(now)]);
+  for (const b of farm.built) if (seen(b.c * GRID, b.r * GRID)) list.push([b.r * GRID + 9, () => drawBuild(b)]);
+  for (const a of farm.animals) if (seen(a.x, a.y)) { list.push([a.y, () => drawAnimal(a, now)]); list.push([1e6, () => drawNeed(a, now)]); }
+  if (!act && isBuild(farm.bag[farm.slot]?.id)) list.push([1, () => drawSpot(farm.bag[farm.slot].id, now)]);
+  for (const t of farm.trees) if (seen(t.x, t.y, 36)) list.push([t.y, () => drawTree(t, treeStage(t), now)]);
+  for (const t of falling) list.push([t.y, () => drawTree(t, t.stage, now)]);
+  for (const f of farm.fires) if (seen(f.x, f.y)) list.push([f.y, () => drawFire(f, now)]);
+  if (act?.name === 'chop' || act?.name === 'dig') list.push([farm.y + .1, drawTool]);
+  for (const v of guests) list.push([v.y, () => { shadow(Math.round(v.x), Math.round(v.y)); drawGuest(v, now); }]);
+  for (const e of farm.eggs) list.push([e.y, () => drawEgg(e, now)]);
+  for (const s of farm.ground) {
+    list.push([s.y - (s.t > 0 ? REACH + 1 : 0), () => drawGround(s)]);
+    if (s.t > 0) list.push([1e6, () => bar(s.t / PICK_UP, x, y - 31, '#6fb57c', '#b7dc9c')]);      // picking it up
+  }
+  list.sort((a, b) => a[0] - b[0]).forEach(l => l[1]());
+
+  for (const b of bits) box(b.c, Math.round(b.x), Math.round(b.y), 1, 2);
+  if (act?.name === 'plant' && act.t > 200 && act.t < 420) {           // seeds in the air
+    const k = (act.t - 200) / 220, t = PLOTS[act.plot];
+    for (let i = 0; i < 4; i++) box('#fbeec0', Math.round(x + (t.x - 5 + i * 3 - x) * k), Math.round(y - 8 + (t.y - y + 8) * k - Math.sin(k * Math.PI) * (7 + i % 2 * 3)), 1, 2);
+  }
+  PLOTS.forEach(({x, y}, i) => {
+    const p = farm.plots[i];
+    if (!p || act?.plot === i && act.name !== 'plant' || crew.some(h => h.job?.there && h.job.plot === i)) return;
+    const f = progress(p), bob = Math.floor(now / 400 + i) % 2;
+    if (!p.watered) {                                                   // thirsty: water drop
+      const X = x, Y = y - 9 - bob;
+      box(INK, X - 1, Y, 2, 1); box(INK, X - 2, Y + 1, 4, 1); box(INK, X - 3, Y + 2, 6, 4); box(INK, X - 2, Y + 6, 4, 1);
+      box('#7fb6e6', X - 1, Y + 1, 2, 1); box('#7fb6e6', X - 2, Y + 2, 4, 4); box('#cbe8f8', X - 1, Y + 3, 1, 2);
+    } else if (f < 1) timeBar(p, x, y - 8);
+    else if (bob) { box('#fffdf0', x + 7, y - 11, 1, 3); box('#fffdf0', x + 6, y - 10, 3, 1); }
+    else { box('#fffdf0', x - 9, y - 8, 1, 3); box('#fffdf0', x - 10, y - 7, 3, 1); }
+  });
+  const p = farm.plots[aim];
+  if (p?.watered && progress(p) < 1) {                                  // exact time left on the plot you face
+    const s = clock(p), t = PLOTS[aim], w = s.length * 4 + 3, X = t.x - (w >> 1), Y = t.y - 19;
+    box(INK, X, Y, w, 9); box('#fffdf0', X + 1, Y + 1, w - 2, 7); digits(s, X + 2, Y + 2, INK);
+  }
+  for (const h of crew) {
+    const X = Math.round(h.x), Y = Math.round(h.y), m = moodOf(h.id), up = Y - 23 - (farm.helpers[h.id].hat ? 4 : 0), w = Math.max(1, Math.round(farm.helpers[h.id].mood / 100 * 12));
+    if (!playing(h)) { box(INK, X - 7, up, 14, 4); box('#fffdf0', X - 6, up + 1, 12, 2); box(m.colour, X - 6, up + 1, w, 2); box(m.light, X - 6, up + 1, w, 1); }   // mood
+    if (playing(h)) playExtras(h, X, Y, now);
+    if (asleep(h.id) && !h.meal) snooze(X, Y, now + h.home.y * 90);
+    else if (m.slow > 2 && h.dir === 'down' && now % 1400 < 900) box('#7fb6e6', X + 4, Y - 7 + Math.floor(now % 1400 / 300), 1, 2);           // tear
+  }
+  for (const h of crew) if (h.job?.there && !h.job.box)                 // how far along a rabbit is
+    bar(h.job.t / h[h.job.name], Math.round(h.x), Math.round(h.y) - 29 - (farm.helpers[h.id].hat ? 4 : 0), ...(h.job.name === 'water' || h.job.name === 'fish' ? ['#7fb6e6', '#cbe8f8'] : h.job.name === 'plant' ? ['#e8c95a', '#fff0a8'] : ['#ee9aa8', '#fbc3c6']));
+  for (const h of crew) {                                              // what it carries: orange = vegetables, yellow = seeds
+    const pack = farm.helpers[h.id], tags = [[pack.load.length, '#f0a04f'], [pack.seed.n, '#e8c95a']].filter(t => t[0]);
+    let X = Math.round(h.x) - tags.reduce((n, t) => n + String(t[0]).length * 4 + 7, 0) / 2 | 0;
+    for (const [n, c] of tags) {
+      const w = String(n).length * 4 + 6, Y = Math.round(h.y) + 3;
+      box(INK, X, Y, w, 7); box('#fffdf0', X + 1, Y + 1, w - 2, 5); box(c, X + 1, Y + 1, 3, 5); digits(n, X + 5, Y + 1, INK); X += w + 1;
+    }
+  }
+  const near = !act && !talkTo && $('store').hidden && nearRabbit();
+  if (near) {                                                          // T key bubble over the rabbit you can talk to
+    const X = Math.round(near.x), Y = Math.round(near.y) - 42 - Math.floor(now / 500) % 2;
+    box(INK, X - 5, Y, 11, 10); box('#fffdf0', X - 4, Y + 1, 9, 8); box(INK, X - 1, Y + 10, 3, 1); box(INK, X, Y + 11, 1, 1);
+    box(INK, X - 2, Y + 2, 5, 1); box(INK, X, Y + 3, 1, 5);
+  }
+  for (const n of notes) {                                              // vegetable pops out, seeds counted beside it
+    const Y = Math.max(cam.y + 8, Math.round(n.y - Math.min(n.t * 40, 12) - n.t * 4)), X = Math.round(n.x);
+    if (n.id) { icon(g, n.id, X - 8, Y - 8); if (n.n) { box('#fffdf0', X + 7, Y - 3, 9, 7); digits('+' + n.n, X + 8, Y - 2, INK); } continue; }      // fish or wood
+    crop(g, n.kind, 5, X - 17, Y - 5);
+    box(INK, X, Y, 21, 9); box('#fffdf0', X + 1, Y + 1, 19, 7); digits('+' + n.n, X + 3, Y + 2, INK);
+    for (const [a, b] of [[13, 2], [16, 3], [14, 5]]) box('#cfae62', X + a, Y + b, 1, 2);
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0); drawEdges();
+  { const s = String(farm.money), w = 19 + s.length * 4, X = W - 4 - w; box(INK, X, 4, w, 13); box('#fffdf0', X + 1, 5, w - 2, 11); icon(g, 'good:coin', X + 1, 1); digits(s, X + 16, 8, INK); }      // purse
+  const text = hint(aim);
+  if ($('hint').textContent !== text) $('hint').textContent = text;
+}
+function hint(i) {
+  if (act?.name === 'fish') return act.kind ? 'Got one!' : biting() ? 'Press E now!' : 'Wait for the float to dip...';
+  if (act) return {plant: 'Planting', water: 'Watering', pull: 'Pulling', dig: 'Digging', chop: 'Chopping', milk: 'Milking'}[act.name];
+  if (talkTo) return isGuest(talkTo) && page.options.length ? 'Arrow keys, then Enter. Esc to leave' : page.options.length ? 'Choose a job: arrow keys, then Enter. S shows skills, Esc to leave' : 'Goodbye!';
+  if (!$('store').hidden) return storeMode === 'shop' ? 'Arrow keys to choose, Enter to buy or sell, E to close' : storeMode === 'craft' ? 'Arrow keys to choose, Enter to make it, E to close' : 'Arrow keys to move, Enter to pick up or put down, E to close';
+  const lying = farm.ground.find(s => s.away && Math.hypot(farm.x - s.x, farm.y - s.y) <= REACH);
+  if (lying) return lying.t > 0 ? `Picking up ${plainName(lying.id).toLowerCase()}` : 'Your bag is full';
+  if (nearBox()) return 'Press E to open the storage box';
+  if (nearShop() && farm.dir === 'up') return 'Press E to visit the shop';
+  const cow = facedCow(), built = facedBuild(), fire = facedFire(), tree = facedTree(), hand = farm.bag[farm.slot]?.id;
+  if (cow) return 'Press E to milk the cow';
+  if (built) return buildHint(built);
+  if (fire) return holds('good:wood') ? 'Press E to add wood' : holds('tool:axe') ? 'Press E to pick up the campfire' : fire.fuel > 0 ? 'Press E to cook' : 'The fire is out. Hold wood and press E';
+  if (tree) return holds('tool:axe') ? `Press E to chop the ${TREES[treeStage(tree)].label}` : 'Hold the axe to chop this down';
+  if (holds('tool:fire')) return fireSpot() ? 'Press E to build the campfire here' : 'There is no room for a campfire here';
+  if (isBuild(hand)) return buildSpot(split(hand).kind).ok ? `Press E to put the ${plainName(hand).toLowerCase()} here` : 'It does not fit here';
+  if (facesPond()) return 'Press E to fish';
+  const near = nearRabbit(), talk = near ? `Press T to talk to ${near.label}` : '';
+  if (i < 0) return talk;
+  if (!farm.land[i]) return 'Press E to dig a new plot';
+  const p = farm.plots[i], kind = p?.kind || heldSeed();
+  if (!kind) return 'Choose some seeds with keys 1 to 8 to plant here';
+  const name = CROPS[kind].label.toLowerCase();
+  if (!p) return `Press E to plant a ${name}`;
+  if (!p.watered) return `Press E to water the ${name}`;
+  return progress(p) >= 1 ? `Press E to harvest the ${name}` : `The ${name} is growing`;
+}
+
+// ---- side panel ------------------------------------------------------------
+let shift = false;
+function buttons(id, items, click) {
+  $(id).innerHTML = items.map(([v, html, attr = '']) => `<button type="button" id="${id}-${v || 'none'}" data-v="${v}" ${attr}>${html}</button>`).join('');
+  for (const b of $(id).children) b.onclick = e => { shift = e.shiftKey; click(b.dataset.v); if (e.detail) b.blur(); };   // give Space back to the game
+}
+const mine = () => farm.helpers[farm.chosen];      // the rabbit being dressed
+function preview(b, id, hat) {
+  const q = b.firstChild.getContext('2d'), own = farm.helpers[id].hat;
+  q.clearRect(0, 0, 26, 26);
+  farm.helpers[id].hat = hat; rabbit(q, id, asleep(id) ? 30 : 0, 'down', -3, 0); farm.helpers[id].hat = own;
+}
+function barPanel() {
+  $('bar').innerHTML = farm.bag.map((_, i) => `<button type="button" id="slot-${i + 1}"><i>${i + 1}</i>${slotHtml}</button>`).join('');
+  [...$('bar').children].forEach((b, i) => slotButton(b, 'bag', i, choose));      // while a window is open the bar is part of it
+}
+function helperPanel() {
+  buttons('helper', HELPERS.filter(h => farm.rabbits.includes(h.id)).map(h => [h.id, `<canvas width="26" height="26" style="width:52px"></canvas>${h.label}<span class="mood"></span>`]), v => { farm.chosen = v; changed(); });
+}
+function startOver() {               // the old farm is kept beside the new one
+  try { localStorage.setItem(SAVE + '-before', JSON.stringify(farm)); localStorage.removeItem(SAVE); } catch {}
+  resetting = true; location.reload();
+}
+function panel() {
+  if (!farm.fresh && !farm.asked) {    // a farm from before visitors: offer the new beginning once
+    $('begin').hidden = false;
+    $('begin-new').onclick = startOver;
+    $('begin-keep').onclick = () => { farm.asked = true; $('begin').hidden = true; changed(); };
+  }
+  barPanel(); storePanel(); talkPanel(); helperPanel();
+  for (const mode of ['bag', 'craft']) $('open-' + mode).onclick = () => { openStore(storeMode === mode ? null : mode); $('open-' + mode).blur(); };
+  $('new-farm').onclick = () => {      // asks once more before starting over
+    const b = $('new-farm');
+    if (b.dataset.sure) return startOver();
+    b.dataset.sure = 1; b.textContent = 'Start over? Click again'; b.blur();
+    setTimeout(() => { delete b.dataset.sure; b.textContent = 'New farm'; }, 4000);
+  };
+
+  const dots = Object.keys(TONES).map(t => [t, '', `class="dot" style="--c:${TONES[t][0]};--d:${TONES[t][1]}" title="${t}" aria-label="${t}"`]);
+  const tint = i => v => { const c = [...colours(farm.chosen, mine().hat)]; c[i] = v; mine().colours[mine().hat] = c; changed(); };
+  buttons('tone', dots, tint(0)); buttons('pattern', dots, tint(1));
+  changed();
+}
+function changed() {
+  save();
+  const press = (id, v) => { for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === v); };
+  press('helper', farm.chosen);
+  const h = HELPERS.find(h => h.id === farm.chosen);
+  $('trait').textContent = `${h.trait}${h.skill ? ', ' + h.skill : ''}. Job: ${ROLES[mine().role].toLowerCase()}.`;
+
+  paintStore(); paintTalk(); paintMoods();
+  const c = mine().hat ? colours(farm.chosen, mine().hat) : [];
+  press('tone', c[0]); press('pattern', c[1]);
+  for (const id of ['tone', 'pattern']) { $(id).classList.toggle('off', !mine().hat); for (const b of $(id).children) b.disabled = !mine().hat; }
+  [...$('bar').children].forEach((b, i) => { paintSlot(b, farm.bag[i]); b.setAttribute('aria-pressed', i === farm.slot); });
+
+  for (const b of $('helper').children) preview(b, b.dataset.v, farm.helpers[b.dataset.v].hat);
+}
+
+function fit() {                     // fills the window with whole pixels, about 210 of them from top to bottom
+  const d = devicePixelRatio || 1, k = Math.max(1, Math.floor(innerHeight * d / 210));
+  W = canvas.width = Math.ceil(innerWidth * d / k); H = canvas.height = Math.ceil(innerHeight * d / k);
+  canvas.style.width = W * k / d + 'px'; canvas.style.height = H * k / d + 'px';
+}
+addEventListener('resize', fit); fit();
+
+let last = 0, tick = 0;
+function loop(now) {
+  if (now - tick > 1000) { tick = now; paintMoods(); save(); if (!$('store').hidden) paintStore(); }
+  update(Math.min(.05, (now - last) / 1000)); last = now; draw(now); requestAnimationFrame(loop); }
+Promise.all(['meadow', 'props', 'owner', 'crops', 'soil', 'box', 'food', 'ball', 'nap', 'fish', 'pond', 'goods', 'trees', 'fire', 'animals', 'shop', 'rabbit_olive', ...[...HELPERS.map(h => h.id), ...Object.keys(VISITORS)].map(n => 'rabbit_' + n)].map(n => new Promise((ok, no) => {
+  art[n] = new Image; art[n].onload = ok; art[n].onerror = () => no(n); art[n].src = `assets/${n}.png`;
+}))).then(() => { panel(); requestAnimationFrame(loop); }, n => $('hint').textContent = `Could not load assets/${n}.png`);
+</script></body></html>
